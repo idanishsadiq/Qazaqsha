@@ -1,0 +1,6 @@
+{
+  "name": "QAZAQPATH",
+  "description": "Learn Kazakh through English with interactive alphabet training, pronunciation lab, structured A1-C1 courses, grammar classroom, real-life dialogues, spaced repetition, and an AI Kazakh tutor.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

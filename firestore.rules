@@ -1,0 +1,854 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isGmailAccount() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower().matches('^[^@\\s]+@(gmail|googlemail)\\.com$');
+    }
+
+    function isVerifiedGmail() {
+      return isGmailAccount()
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedGmail() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedGmail()
+        && (request.auth.token.email.lower() == 'idanishsadiq@gmail.com'
+            || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function userExistsAndNotBlocked(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && (!('isBlocked' in get(/databases/$(database)/documents/users/$(uid)).data)
+            || get(/databases/$(database)/documents/users/$(uid)).data.isBlocked != true)
+        && (!('accountStatus' in get(/databases/$(database)/documents/users/$(uid)).data)
+            || get(/databases/$(database)/documents/users/$(uid)).data.accountStatus != 'suspended');
+    }
+
+    function hasCertificateEntitlement(uid, lvl) {
+      return isAdmin()
+        || (userExistsAndNotBlocked(uid)
+            && ((('membershipTier' in get(/databases/$(database)/documents/users/$(uid)).data)
+                 && get(/databases/$(database)/documents/users/$(uid)).data.membershipTier in ['plus', 'pro'])
+                || (('unlockedCertificates' in get(/databases/$(database)/documents/users/$(uid)).data)
+                    && lvl in get(/databases/$(database)/documents/users/$(uid)).data.unlockedCertificates)));
+    }
+
+    function isValidWeeklyList(arr) {
+      return arr is list
+        && arr.size() <= 7
+        && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 80));
+    }
+
+    function isValidLevelList(arr) {
+      return arr is list
+        && arr.size() <= 5
+        && arr.hasOnly(['A1', 'A2', 'B1', 'B2', 'C1']);
+    }
+
+    function isValidExamScores(m) {
+      return m is map
+        && m.size() <= 5
+        && m.keys().hasOnly(['A1', 'A2', 'B1', 'B2', 'C1']);
+    }
+
+    function hasRequiredUserProfileKeys(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'learnerName',
+          'level',
+          'dailyGoalMinutes',
+          'streak',
+          'lastActiveDate',
+          'minutesToday',
+          'totalMinutes',
+          'weeklyActivity',
+          'showTransliteration',
+          'completedLessons',
+          'exploredLetters',
+          'alphabetDrillsCompleted',
+          'completedGrammarTopics',
+          'completedConversations',
+          'completedListening',
+          'speakingExercisesCompleted',
+          'learnedWordIds',
+          'favoriteWordIds',
+          'personalWordIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'phoneNumber',
+          'learnerName',
+          'displayName',
+          'photoURL',
+          'level',
+          'dailyGoalMinutes',
+          'streak',
+          'lastActiveDate',
+          'minutesToday',
+          'totalMinutes',
+          'weeklyActivity',
+          'showTransliteration',
+          'completedLessons',
+          'completedLevels',
+          'exploredLetters',
+          'alphabetDrillsCompleted',
+          'completedGrammarTopics',
+          'completedConversations',
+          'completedListening',
+          'speakingExercisesCompleted',
+          'learnedWordIds',
+          'favoriteWordIds',
+          'personalWordIds',
+          'unlockedLevels',
+          'unlockedCertificates',
+          'membershipTier',
+          'isBlocked',
+          'accountStatus',
+          'role',
+          'emailVerified',
+          'blockedReason',
+          'placementLevel',
+          'placementScore',
+          'examScores',
+          'loginCount',
+          'lastEventType',
+          'lastLoginAt',
+          'quizCount',
+          'quizAvgAccuracy',
+          'feedbackCount',
+          'avgHelpfulness',
+          'createdAt',
+          'updatedAt'
+        ]);
+    }
+
+    function isValidOwnerMutableFields(data) {
+      return (!('phoneNumber' in data) || data.phoneNumber == null || (data.phoneNumber is string && data.phoneNumber.size() <= 24))
+        && (!('learnerName' in data) || (data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 60))
+        && (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60))
+        && (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 400 && (data.photoURL == '' || data.photoURL.matches('^https?://.*'))))
+        && (!('level' in data) || data.level in ['A1', 'A2', 'B1', 'B2', 'C1'])
+        && (!('dailyGoalMinutes' in data) || data.dailyGoalMinutes in [5, 10, 15, 30])
+        && (!('streak' in data) || (data.streak is number && data.streak >= 0 && data.streak <= 10000))
+        && (!('lastActiveDate' in data) || (data.lastActiveDate is string && data.lastActiveDate.size() >= 8 && data.lastActiveDate.size() <= 20))
+        && (!('minutesToday' in data) || (data.minutesToday is number && data.minutesToday >= 0 && data.minutesToday <= 1440))
+        && (!('totalMinutes' in data) || (data.totalMinutes is number && data.totalMinutes >= 0 && data.totalMinutes <= 1000000))
+        && (!('weeklyActivity' in data) || isValidWeeklyList(data.weeklyActivity))
+        && (!('showTransliteration' in data) || data.showTransliteration is bool)
+        && (!('completedLessons' in data) || isValidStringList(data.completedLessons, 200))
+        && (!('completedLevels' in data) || data.completedLevels == null || isValidLevelList(data.completedLevels))
+        && (!('exploredLetters' in data) || isValidStringList(data.exploredLetters, 50))
+        && (!('alphabetDrillsCompleted' in data) || (data.alphabetDrillsCompleted is number && data.alphabetDrillsCompleted >= 0 && data.alphabetDrillsCompleted <= 10000))
+        && (!('completedGrammarTopics' in data) || isValidStringList(data.completedGrammarTopics, 50))
+        && (!('completedConversations' in data) || isValidStringList(data.completedConversations, 50))
+        && (!('completedListening' in data) || isValidStringList(data.completedListening, 50))
+        && (!('speakingExercisesCompleted' in data) || (data.speakingExercisesCompleted is number && data.speakingExercisesCompleted >= 0 && data.speakingExercisesCompleted <= 100000))
+        && (!('learnedWordIds' in data) || isValidStringList(data.learnedWordIds, 2000))
+        && (!('favoriteWordIds' in data) || isValidStringList(data.favoriteWordIds, 2000))
+        && (!('personalWordIds' in data) || isValidStringList(data.personalWordIds, 2000))
+        && (!('emailVerified' in data) || data.emailVerified == null || data.emailVerified is bool)
+        && (!('placementLevel' in data) || data.placementLevel == null || data.placementLevel == '' || data.placementLevel in ['A1', 'A2', 'B1', 'B2', 'C1'])
+        && (!('placementScore' in data) || data.placementScore == null || (data.placementScore is number && data.placementScore >= 0 && data.placementScore <= 100))
+        && (!('examScores' in data) || data.examScores == null || isValidExamScores(data.examScores))
+        && (!('loginCount' in data) || data.loginCount == null || (data.loginCount is number && data.loginCount >= 0 && data.loginCount <= 1000000))
+        && (!('lastEventType' in data) || data.lastEventType == null || (data.lastEventType in ['signup', 'login']))
+        && (!('lastLoginAt' in data) || data.lastLoginAt == null || (data.lastLoginAt is timestamp))
+        && (!('quizCount' in data) || data.quizCount == null || (data.quizCount is number && data.quizCount >= 0 && data.quizCount <= 100000))
+        && (!('quizAvgAccuracy' in data) || data.quizAvgAccuracy == null || (data.quizAvgAccuracy is number && data.quizAvgAccuracy >= 0 && data.quizAvgAccuracy <= 100))
+        && (!('feedbackCount' in data) || data.feedbackCount == null || (data.feedbackCount is number && data.feedbackCount >= 0 && data.feedbackCount <= 100000))
+        && (!('avgHelpfulness' in data) || data.avgHelpfulness == null || (data.avgHelpfulness is number && data.avgHelpfulness >= 0 && data.avgHelpfulness <= 4))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOwnerMutableUpdate(data, prev) {
+      let changed = data.diff(prev).affectedKeys();
+      return (!changed.hasAny(['phoneNumber']) || data.phoneNumber == null || (data.phoneNumber is string && data.phoneNumber.size() <= 24))
+        && (!changed.hasAny(['learnerName']) || (data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 60))
+        && (!changed.hasAny(['displayName']) || data.displayName == null || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60))
+        && (!changed.hasAny(['photoURL']) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 400 && (data.photoURL == '' || data.photoURL.matches('^https?://.*'))))
+        && (!changed.hasAny(['level']) || data.level in ['A1', 'A2', 'B1', 'B2', 'C1'])
+        && (!changed.hasAny(['dailyGoalMinutes']) || data.dailyGoalMinutes in [5, 10, 15, 30])
+        && (!changed.hasAny(['streak']) || (data.streak is number && data.streak >= 0 && data.streak <= 10000))
+        && (!changed.hasAny(['lastActiveDate']) || (data.lastActiveDate is string && data.lastActiveDate.size() >= 8 && data.lastActiveDate.size() <= 20))
+        && (!changed.hasAny(['minutesToday']) || (data.minutesToday is number && data.minutesToday >= 0 && data.minutesToday <= 1440))
+        && (!changed.hasAny(['totalMinutes']) || (data.totalMinutes is number && data.totalMinutes >= 0 && data.totalMinutes <= 1000000))
+        && (!changed.hasAny(['weeklyActivity']) || isValidWeeklyList(data.weeklyActivity))
+        && (!changed.hasAny(['showTransliteration']) || data.showTransliteration is bool)
+        && (!changed.hasAny(['completedLessons']) || isValidStringList(data.completedLessons, 200))
+        && (!changed.hasAny(['completedLevels']) || data.completedLevels == null || isValidLevelList(data.completedLevels))
+        && (!changed.hasAny(['exploredLetters']) || isValidStringList(data.exploredLetters, 50))
+        && (!changed.hasAny(['alphabetDrillsCompleted']) || (data.alphabetDrillsCompleted is number && data.alphabetDrillsCompleted >= 0 && data.alphabetDrillsCompleted <= 10000))
+        && (!changed.hasAny(['completedGrammarTopics']) || isValidStringList(data.completedGrammarTopics, 50))
+        && (!changed.hasAny(['completedConversations']) || isValidStringList(data.completedConversations, 50))
+        && (!changed.hasAny(['completedListening']) || isValidStringList(data.completedListening, 50))
+        && (!changed.hasAny(['speakingExercisesCompleted']) || (data.speakingExercisesCompleted is number && data.speakingExercisesCompleted >= 0 && data.speakingExercisesCompleted <= 100000))
+        && (!changed.hasAny(['learnedWordIds']) || isValidStringList(data.learnedWordIds, 2000))
+        && (!changed.hasAny(['favoriteWordIds']) || isValidStringList(data.favoriteWordIds, 2000))
+        && (!changed.hasAny(['personalWordIds']) || isValidStringList(data.personalWordIds, 2000))
+        && (!changed.hasAny(['emailVerified']) || data.emailVerified == null || data.emailVerified is bool)
+        && (!changed.hasAny(['placementLevel']) || data.placementLevel == null || data.placementLevel == '' || data.placementLevel in ['A1', 'A2', 'B1', 'B2', 'C1'])
+        && (!changed.hasAny(['placementScore']) || data.placementScore == null || (data.placementScore is number && data.placementScore >= 0 && data.placementScore <= 100))
+        && (!changed.hasAny(['examScores']) || data.examScores == null || isValidExamScores(data.examScores))
+        && (!changed.hasAny(['loginCount']) || data.loginCount == null || (data.loginCount is number && data.loginCount >= 0 && data.loginCount <= 1000000))
+        && (!changed.hasAny(['lastEventType']) || data.lastEventType == null || (data.lastEventType in ['signup', 'login']))
+        && (!changed.hasAny(['lastLoginAt']) || data.lastLoginAt == null || (data.lastLoginAt is timestamp))
+        && (!changed.hasAny(['quizCount']) || data.quizCount == null || (data.quizCount is number && data.quizCount >= 0 && data.quizCount <= 100000))
+        && (!changed.hasAny(['quizAvgAccuracy']) || data.quizAvgAccuracy == null || (data.quizAvgAccuracy is number && data.quizAvgAccuracy >= 0 && data.quizAvgAccuracy <= 100))
+        && (!changed.hasAny(['feedbackCount']) || data.feedbackCount == null || (data.feedbackCount is number && data.feedbackCount >= 0 && data.feedbackCount <= 100000))
+        && (!changed.hasAny(['avgHelpfulness']) || data.avgHelpfulness == null || (data.avgHelpfulness is number && data.avgHelpfulness >= 0 && data.avgHelpfulness <= 4))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return isValidOwnerMutableFields(data)
+        && (!('uid' in data) || (data.uid is string && data.uid == userId))
+        && (!('email' in data) || (data.email is string
+            && data.email.size() >= 10 && data.email.size() <= 160
+            && data.email.lower().matches('^[^@\\s]+@(gmail|googlemail)\\.com$')))
+        && (!('unlockedLevels' in data) || isValidLevelList(data.unlockedLevels))
+        && (!('unlockedCertificates' in data) || isValidLevelList(data.unlockedCertificates))
+        && (!('membershipTier' in data) || data.membershipTier in ['free', 'go', 'plus', 'pro'])
+        && (!('isBlocked' in data) || data.isBlocked is bool)
+        && (!('accountStatus' in data) || data.accountStatus in ['active', 'suspended'])
+        && (!('role' in data) || data.role in ['student', 'admin'])
+        && (!('blockedReason' in data) || data.blockedReason == null || (data.blockedReason is string && data.blockedReason.size() <= 300))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminUserAccessUpdate(data) {
+      return (!data.diff(existing()).affectedKeys().hasAny(['unlockedLevels']) || data.unlockedLevels == null || isValidLevelList(data.unlockedLevels))
+        && (!data.diff(existing()).affectedKeys().hasAny(['unlockedCertificates']) || data.unlockedCertificates == null || isValidLevelList(data.unlockedCertificates))
+        && (!data.diff(existing()).affectedKeys().hasAny(['membershipTier']) || data.membershipTier == null || data.membershipTier in ['free', 'go', 'plus', 'pro'])
+        && (!data.diff(existing()).affectedKeys().hasAny(['isBlocked']) || data.isBlocked == null || data.isBlocked is bool)
+        && (!data.diff(existing()).affectedKeys().hasAny(['accountStatus']) || data.accountStatus == null || data.accountStatus in ['active', 'suspended'])
+        && (!data.diff(existing()).affectedKeys().hasAny(['emailVerified']) || data.emailVerified == null || data.emailVerified is bool)
+        && (!data.diff(existing()).affectedKeys().hasAny(['blockedReason']) || data.blockedReason == null || (data.blockedReason is string && data.blockedReason.size() <= 300))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizHistory(data) {
+      return data.keys().hasAll(['uid', 'date', 'topic', 'score', 'total', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'date', 'topic', 'score', 'total', 'createdAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.date is string && data.date.size() >= 8 && data.date.size() <= 20
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 120
+        && data.score is int && data.score >= 0 && data.score <= 500
+        && data.total is int && data.total >= 1 && data.total <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuestionFeedback(data) {
+      return data.keys().hasAll(['uid', 'date', 'quizTitle', 'prompt', 'rating', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'date', 'quizTitle', 'topic', 'prompt', 'rating', 'note', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.date is string && data.date.size() >= 8 && data.date.size() <= 20
+        && data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 140
+        && (!('topic' in data) || (data.topic is string && data.topic.size() <= 140))
+        && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 400
+        && data.rating in [1, 2, 3, 4]
+        && (!('note' in data) || (data.note is string && data.note.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSrsEntry(data, wordId) {
+      return data.keys().hasAll(['uid', 'wordId', 'interval', 'repetitions', 'easeFactor', 'nextReviewAt', 'lastRating', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'wordId', 'interval', 'repetitions', 'easeFactor', 'nextReviewAt', 'lastRating', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.wordId is string && data.wordId == wordId && isValidId(data.wordId)
+        && data.interval is int && data.interval >= 0 && data.interval <= 3650
+        && data.repetitions is int && data.repetitions >= 0 && data.repetitions <= 10000
+        && (data.easeFactor is number) && float(data.easeFactor) >= 1.0 && float(data.easeFactor) <= 4.0
+        && data.nextReviewAt is int && data.nextReviewAt >= 0
+        && data.lastRating in ['again', 'difficult', 'good', 'easy']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuthLog(data) {
+      return data.keys().hasAll(['uid', 'email', 'learnerName', 'eventType', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phoneNumber', 'learnerName', 'eventType', 'userAgentSummary', 'createdAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 10 && data.email.size() <= 160
+        && data.email.lower() == request.auth.token.email.lower()
+        && (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 24))
+        && data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 60
+        && data.eventType in ['signup', 'login']
+        && (!('userAgentSummary' in data) || (data.userAgentSummary is string && data.userAgentSummary.size() <= 160))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'learnerName',
+          'itemType',
+          'level',
+          'amountKzt',
+          'paymentMethod',
+          'payerName',
+          'referenceCode',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'phoneNumber',
+          'learnerName',
+          'itemType',
+          'level',
+          'amountKzt',
+          'paymentMethod',
+          'payerName',
+          'referenceCode',
+          'note',
+          'status',
+          'adminNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 10 && data.email.size() <= 160
+        && data.email.lower().matches('^[^@\\s]+@(gmail|googlemail)\\.com$')
+        && (!('phoneNumber' in data) || data.phoneNumber == null || (data.phoneNumber is string && data.phoneNumber.size() <= 24))
+        && data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 60
+        && data.itemType in ['level', 'plus', 'pro', 'certificate']
+        && data.level in ['A1', 'A2', 'B1', 'B2', 'C1']
+        && ((data.itemType == 'level' && data.amountKzt == 30000)
+            || (data.itemType == 'plus' && data.amountKzt == 150000)
+            || (data.itemType == 'pro' && data.amountKzt == 200000)
+            || (data.itemType == 'certificate' && data.amountKzt == 5000))
+        && data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 60
+        && data.payerName is string && data.payerName.size() >= 1 && data.payerName.size() <= 80
+        && data.referenceCode is string && data.referenceCode.size() >= 2 && data.referenceCode.size() <= 80
+        && (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 300))
+        && data.status in ['pending', 'approved', 'rejected', 'blocked']
+        && (!('adminNote' in data) || data.adminNote == null || (data.adminNote is string && data.adminNote.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCertificateRecord(data, certId) {
+      return data.keys().hasAll([
+          'certId',
+          'uid',
+          'learnerName',
+          'level',
+          'examScore',
+          'wordsMastered',
+          'issuedDateLabel',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'certId',
+          'uid',
+          'learnerName',
+          'level',
+          'examScore',
+          'wordsMastered',
+          'issuedDateLabel',
+          'revoked',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.certId is string && data.certId == certId && data.certId.size() >= 6 && data.certId.size() <= 40
+        && data.uid is string && isValidId(data.uid)
+        && data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 60
+        && data.level in ['A1', 'A2', 'B1', 'B2', 'C1']
+        && data.examScore is int && data.examScore > 70 && data.examScore <= 100
+        && data.wordsMastered is int && data.wordsMastered >= 0 && data.wordsMastered <= 10000
+        && data.issuedDateLabel is string && data.issuedDateLabel.size() >= 4 && data.issuedDateLabel.size() <= 40
+        && (!('revoked' in data) || data.revoked is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentSettings(data) {
+      return data.keys().hasAll(['recipientName', 'supportEmail', 'instagramHandle', 'updatedAt'])
+        && data.keys().hasOnly([
+          'recipientName',
+          'kaspiPhoneOrLink',
+          'bankCardOrIban',
+          'bankName',
+          'instructions',
+          'supportEmail',
+          'instagramHandle',
+          'updatedAt'
+        ])
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 80
+        && (!('kaspiPhoneOrLink' in data) || (data.kaspiPhoneOrLink is string && data.kaspiPhoneOrLink.size() <= 160))
+        && (!('bankCardOrIban' in data) || (data.bankCardOrIban is string && data.bankCardOrIban.size() <= 160))
+        && (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 80))
+        && (!('instructions' in data) || (data.instructions is string && data.instructions.size() <= 500))
+        && data.supportEmail is string && data.supportEmail.size() >= 3 && data.supportEmail.size() <= 120
+        && data.instagramHandle is string && data.instagramHandle.size() >= 2 && data.instagramHandle.size() <= 60
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportThread(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'learnerName',
+          'signupNotice',
+          'lastMessageText',
+          'lastSenderRole',
+          'unreadByAdmin',
+          'unreadByUser',
+          'messageCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'learnerName',
+          'phoneNumber',
+          'signupNotice',
+          'lastMessageText',
+          'lastSenderRole',
+          'unreadByAdmin',
+          'unreadByUser',
+          'messageCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId
+        && data.email is string
+        && data.email.size() >= 10 && data.email.size() <= 160
+        && data.email.lower().matches('^[^@\\s]+@(gmail|googlemail)\\.com$')
+        && data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 60
+        && (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 24))
+        && data.signupNotice is string && data.signupNotice.size() >= 1 && data.signupNotice.size() <= 240
+        && data.lastMessageText is string && data.lastMessageText.size() >= 1 && data.lastMessageText.size() <= 1500
+        && data.lastSenderRole in ['system', 'learner', 'admin']
+        && data.unreadByAdmin is bool
+        && data.unreadByUser is bool
+        && data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportMessage(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'senderUid',
+          'senderRole',
+          'senderName',
+          'text',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'senderUid',
+          'senderRole',
+          'senderName',
+          'text',
+          'createdAt'
+        ])
+        && data.uid is string && data.uid == userId
+        && data.senderUid is string && isValidId(data.senderUid)
+        && data.senderRole in ['system', 'learner', 'admin']
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1500
+        && data.createdAt is timestamp;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'payment' && isVerifiedGmail();
+      allow list: if false;
+      allow create, update: if isValidId(settingId)
+        && settingId == 'payment'
+        && isAdmin()
+        && isValidPaymentSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /paymentRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isVerifiedGmail() && existing().uid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedGmail() && existing().uid == request.auth.uid);
+      allow create: if isValidId(requestId)
+        && isVerifiedGmail()
+        && isValidPaymentRequest(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email.lower() == request.auth.token.email.lower()
+        && incoming().status == 'pending'
+        && !('adminNote' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && userExistsAndNotBlocked(request.auth.uid);
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && incoming().status in ['pending', 'approved', 'rejected', 'blocked']
+        && (!('adminNote' in incoming()) || incoming().adminNote == null || (incoming().adminNote is string && incoming().adminNote.size() <= 300))
+        && (!('uid' in existing()) || incoming().uid == existing().uid)
+        && (!('email' in existing()) || incoming().email == existing().email)
+        && (!('itemType' in existing()) || incoming().itemType == existing().itemType)
+        && (!('level' in existing()) || incoming().level == existing().level)
+        && (!('amountKzt' in existing()) || incoming().amountKzt == existing().amountKzt)
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /certificates/{certId} {
+      allow get: if isValidId(certId);
+      allow list: if isAdmin() || (isVerifiedGmail() && existing().uid == request.auth.uid);
+      allow create: if isValidId(certId)
+        && isVerifiedGmail()
+        && isValidCertificateRecord(incoming(), certId)
+        && incoming().uid == request.auth.uid
+        && (!('revoked' in incoming()) || incoming().revoked == false)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && hasCertificateEntitlement(request.auth.uid, incoming().level);
+      allow update: if isValidId(certId)
+        && isValidCertificateRecord(incoming(), certId)
+        && incoming().certId == existing().certId
+        && incoming().uid == existing().uid
+        && incoming().level == existing().level
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwner(existing().uid)
+              && userExistsAndNotBlocked(request.auth.uid)
+              && (!('revoked' in existing()) || existing().revoked != true)
+              && hasCertificateEntitlement(request.auth.uid, existing().level)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'learnerName',
+                'examScore',
+                'wordsMastered',
+                'issuedDateLabel',
+                'updatedAt'
+              ]))
+        );
+      allow delete: if false;
+    }
+
+    match /authLogs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || (isVerifiedGmail() && existing().uid == request.auth.uid));
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && (isVerifiedGmail()
+            || (isGmailAccount()
+                && incoming().eventType == 'signup'
+                && incoming().email.lower() != 'idanishsadiq@gmail.com'))
+        && isValidAuthLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /supportThreads/{userId} {
+      allow get: if isValidId(userId) && ((isSignedIn() && request.auth.uid == userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isValidSupportThread(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isGmailAccount()
+            && request.auth.uid == userId
+            && incoming().email.lower() == request.auth.token.email.lower()
+            && (incoming().email.lower() != 'idanishsadiq@gmail.com' || request.auth.token.email_verified == true)
+            && incoming().lastSenderRole == 'system'
+            && incoming().messageCount == 1
+            && incoming().unreadByAdmin == true
+            && incoming().unreadByUser == false)
+          ||
+          (isOwner(userId)
+            && userExistsAndNotBlocked(userId)
+            && incoming().email.lower() == request.auth.token.email.lower()
+            && incoming().lastSenderRole == 'learner'
+            && incoming().messageCount >= 1
+            && incoming().unreadByAdmin == true
+            && incoming().unreadByUser == false)
+          ||
+          (isAdmin()
+            && exists(/databases/$(database)/documents/users/$(userId)))
+        );
+
+      allow update: if isValidId(userId)
+        && isValidSupportThread(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'learnerName',
+              'phoneNumber',
+              'lastMessageText',
+              'lastSenderRole',
+              'unreadByAdmin',
+              'unreadByUser',
+              'messageCount',
+              'updatedAt'
+            ]))
+          ||
+          (isOwner(userId)
+            && userExistsAndNotBlocked(userId)
+            && (
+              (incoming().diff(existing()).affectedKeys().hasOnly(['unreadByUser', 'updatedAt'])
+                && incoming().unreadByUser == false)
+              ||
+              (incoming().diff(existing()).affectedKeys().hasOnly([
+                  'learnerName',
+                  'phoneNumber',
+                  'lastMessageText',
+                  'lastSenderRole',
+                  'unreadByAdmin',
+                  'unreadByUser',
+                  'messageCount',
+                  'updatedAt'
+                ])
+                && incoming().lastSenderRole == 'learner'
+                && incoming().unreadByAdmin == true
+                && incoming().messageCount >= existing().messageCount)
+            ))
+        );
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId)
+          && ((isOwner(userId) && existing().uid == request.auth.uid)
+              || (isAdmin() && existing().uid == userId));
+
+        allow create: if isValidId(userId)
+          && isValidId(messageId)
+          && isValidSupportMessage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/supportThreads/$(userId))
+          && (
+            (isAdmin()
+              && incoming().senderUid == request.auth.uid
+              && incoming().senderRole in ['admin', 'system'])
+            ||
+            (isOwner(userId)
+              && userExistsAndNotBlocked(userId)
+              && incoming().senderUid == request.auth.uid
+              && incoming().senderRole == 'learner')
+            ||
+            (isGmailAccount()
+              && request.auth.uid == userId
+              && messageId == 'msg_signup'
+              && incoming().senderUid == request.auth.uid
+              && incoming().senderRole == 'system'
+              && (request.auth.token.email.lower() != 'idanishsadiq@gmail.com' || request.auth.token.email_verified == true))
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && ((isSignedIn() && request.auth.uid == userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && hasRequiredUserProfileKeys(incoming())
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (!('lastLoginAt' in incoming()) || incoming().lastLoginAt == request.time)
+        && (
+          isAdmin()
+          || (isGmailAccount()
+            && request.auth.uid == userId
+            && incoming().uid == request.auth.uid
+            && incoming().email.lower() == request.auth.token.email.lower()
+            && (incoming().email.lower() != 'idanishsadiq@gmail.com' || request.auth.token.email_verified == true)
+            && (!('emailVerified' in incoming()) || incoming().emailVerified == (request.auth.token.email_verified == true))
+            && (!('unlockedLevels' in incoming()) || incoming().unlockedLevels.size() == 0)
+            && (!('unlockedCertificates' in incoming()) || incoming().unlockedCertificates.size() == 0)
+            && (!('membershipTier' in incoming()) || incoming().membershipTier == 'free')
+            && (!('isBlocked' in incoming()) || incoming().isBlocked == false)
+            && (!('accountStatus' in incoming()) || incoming().accountStatus == 'active')
+            && (!('role' in incoming()) || incoming().role == 'student')
+            && !('blockedReason' in incoming()))
+        );
+
+      allow update: if isValidId(userId)
+        && incoming().updatedAt == request.time
+        && (!('uid' in existing()) || incoming().uid == existing().uid)
+        && (!('email' in existing()) || incoming().email == existing().email)
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && (
+          (isAdmin()
+            && isValidAdminUserAccessUpdate(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'unlockedLevels',
+              'unlockedCertificates',
+              'membershipTier',
+              'isBlocked',
+              'accountStatus',
+              'blockedReason',
+              'emailVerified',
+              'updatedAt'
+            ]))
+          ||
+          (isOwner(userId)
+            && isValidOwnerMutableUpdate(incoming(), existing())
+            && (isAdmin()
+                || ((!('isBlocked' in existing()) || existing().isBlocked != true)
+                    && (!('accountStatus' in existing()) || existing().accountStatus != 'suspended')))
+            && (!('emailVerified' in incoming()) || incoming().emailVerified == (request.auth.token.email_verified == true))
+            && (!incoming().diff(existing()).affectedKeys().hasAny(['lastLoginAt']) || incoming().lastLoginAt == request.time)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'phoneNumber',
+              'learnerName',
+              'displayName',
+              'photoURL',
+              'level',
+              'dailyGoalMinutes',
+              'streak',
+              'lastActiveDate',
+              'minutesToday',
+              'totalMinutes',
+              'weeklyActivity',
+              'showTransliteration',
+              'completedLessons',
+              'completedLevels',
+              'exploredLetters',
+              'alphabetDrillsCompleted',
+              'completedGrammarTopics',
+              'completedConversations',
+              'completedListening',
+              'speakingExercisesCompleted',
+              'learnedWordIds',
+              'favoriteWordIds',
+              'personalWordIds',
+              'emailVerified',
+              'placementLevel',
+              'placementScore',
+              'examScores',
+              'loginCount',
+              'lastEventType',
+              'lastLoginAt',
+              'quizCount',
+              'quizAvgAccuracy',
+              'feedbackCount',
+              'avgHelpfulness',
+              'updatedAt'
+            ]))
+        );
+
+      allow delete: if false;
+
+      match /quizHistory/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && ((isOwner(userId) && existing().uid == request.auth.uid) || (isAdmin() && existing().uid == userId));
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidQuizHistory(incoming())
+          && incoming().createdAt == request.time
+          && userExistsAndNotBlocked(userId);
+        allow update, delete: if false;
+      }
+
+      match /questionFeedback/{feedbackId} {
+        allow get: if isValidId(userId) && isValidId(feedbackId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && ((isOwner(userId) && existing().uid == request.auth.uid) || (isAdmin() && existing().uid == userId));
+        allow create: if isValidId(userId)
+          && isValidId(feedbackId)
+          && isOwner(userId)
+          && isValidQuestionFeedback(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsAndNotBlocked(userId);
+        allow update: if isValidId(userId)
+          && isValidId(feedbackId)
+          && isOwner(userId)
+          && isValidQuestionFeedback(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'note', 'date', 'updatedAt'])
+          && userExistsAndNotBlocked(userId);
+        allow delete: if false;
+      }
+
+      match /srs/{wordId} {
+        allow get: if isValidId(userId) && isValidId(wordId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && ((isOwner(userId) && existing().uid == request.auth.uid) || (isAdmin() && existing().uid == userId));
+        allow create: if isValidId(userId)
+          && isValidId(wordId)
+          && isOwner(userId)
+          && isValidSrsEntry(incoming(), wordId)
+          && incoming().updatedAt == request.time
+          && userExistsAndNotBlocked(userId);
+        allow update: if isValidId(userId)
+          && isValidId(wordId)
+          && isOwner(userId)
+          && isValidSrsEntry(incoming(), wordId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'interval',
+            'repetitions',
+            'easeFactor',
+            'nextReviewAt',
+            'lastRating',
+            'updatedAt'
+          ])
+          && userExistsAndNotBlocked(userId);
+        allow delete: if false;
+      }
+    }
+  }
+}

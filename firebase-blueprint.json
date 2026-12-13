@@ -1,0 +1,722 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Verified Gmail learner profile, Kazakh study progress, and admin-verified level/certificate entitlements.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 10,
+          "maxLength": 160,
+          "pattern": "^[^@\\s]+@(gmail|googlemail)\\.com$"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "learnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1"]
+        },
+        "dailyGoalMinutes": {
+          "type": "integer",
+          "enum": [5, 10, 15, 30]
+        },
+        "streak": {
+          "type": "integer"
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "minutesToday": {
+          "type": "integer"
+        },
+        "totalMinutes": {
+          "type": "integer"
+        },
+        "weeklyActivity": {
+          "type": "array"
+        },
+        "showTransliteration": {
+          "type": "boolean"
+        },
+        "completedLessons": {
+          "type": "array"
+        },
+        "completedLevels": {
+          "type": "array",
+          "maxItems": 5
+        },
+        "exploredLetters": {
+          "type": "array"
+        },
+        "alphabetDrillsCompleted": {
+          "type": "integer"
+        },
+        "completedGrammarTopics": {
+          "type": "array"
+        },
+        "completedConversations": {
+          "type": "array"
+        },
+        "completedListening": {
+          "type": "array"
+        },
+        "speakingExercisesCompleted": {
+          "type": "integer"
+        },
+        "learnedWordIds": {
+          "type": "array",
+          "maxItems": 2000
+        },
+        "favoriteWordIds": {
+          "type": "array",
+          "maxItems": 2000
+        },
+        "personalWordIds": {
+          "type": "array",
+          "maxItems": 2000
+        },
+        "unlockedLevels": {
+          "type": "array",
+          "maxItems": 5
+        },
+        "unlockedCertificates": {
+          "type": "array",
+          "maxItems": 5
+        },
+        "membershipTier": {
+          "type": "string",
+          "enum": ["free", "go", "plus", "pro"]
+        },
+        "isBlocked": {
+          "type": "boolean"
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "admin"]
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "blockedReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "placementLevel": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1"]
+        },
+        "placementScore": {
+          "type": "integer"
+        },
+        "examScores": {
+          "type": "object"
+        },
+        "loginCount": {
+          "type": "integer"
+        },
+        "lastEventType": {
+          "type": "string",
+          "enum": ["signup", "login"]
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "quizCount": {
+          "type": "integer"
+        },
+        "quizAvgAccuracy": {
+          "type": "integer"
+        },
+        "feedbackCount": {
+          "type": "integer"
+        },
+        "avgHelpfulness": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "learnerName",
+        "level",
+        "dailyGoalMinutes",
+        "streak",
+        "lastActiveDate",
+        "minutesToday",
+        "totalMinutes",
+        "weeklyActivity",
+        "showTransliteration",
+        "completedLessons",
+        "exploredLetters",
+        "alphabetDrillsCompleted",
+        "completedGrammarTopics",
+        "completedConversations",
+        "completedListening",
+        "speakingExercisesCompleted",
+        "learnedWordIds",
+        "favoriteWordIds",
+        "personalWordIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizHistoryEntry": {
+      "title": "QuizHistoryEntry",
+      "description": "Completed interactive quiz score entry for a verified learner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "score": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "date", "topic", "score", "total", "createdAt"]
+    },
+    "QuestionFeedback": {
+      "title": "QuestionFeedback",
+      "description": "Learner helpfulness rating (1-4) and optional note on an answered question.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "quizTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "topic": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "rating": {
+          "type": "integer",
+          "enum": [1, 2, 3, 4]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "date", "quizTitle", "prompt", "rating", "createdAt", "updatedAt"]
+    },
+    "SrsEntry": {
+      "title": "SrsEntry",
+      "description": "SM-2 spaced-repetition state for a single vocabulary word.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "wordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "interval": {
+          "type": "integer"
+        },
+        "repetitions": {
+          "type": "integer"
+        },
+        "easeFactor": {
+          "type": "number"
+        },
+        "nextReviewAt": {
+          "type": "integer"
+        },
+        "lastRating": {
+          "type": "string",
+          "enum": ["again", "difficult", "good", "easy"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "wordId",
+        "interval",
+        "repetitions",
+        "easeFactor",
+        "nextReviewAt",
+        "lastRating",
+        "updatedAt"
+      ]
+    },
+    "AuthLog": {
+      "title": "AuthLog",
+      "description": "Centralized signup and login activity record captured when verified learners enter Qazaqsha.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 10,
+          "maxLength": 160,
+          "pattern": "^[^@\\s]+@(gmail|googlemail)\\.com$"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "learnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["signup", "login"]
+        },
+        "userAgentSummary": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "learnerName", "eventType", "createdAt"]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "Direct payment confirmation for GO level (30,000 KZT), PLUS (150,000 KZT), PRO (200,000 KZT), or certificate (5,000 KZT).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 10,
+          "maxLength": 160,
+          "pattern": "^[^@\\s]+@(gmail|googlemail)\\.com$"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "learnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["level", "plus", "pro", "certificate"]
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1"]
+        },
+        "amountKzt": {
+          "type": "integer",
+          "enum": [5000, 30000, 150000, 200000]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "payerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "blocked"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "learnerName",
+        "itemType",
+        "level",
+        "amountKzt",
+        "paymentMethod",
+        "payerName",
+        "referenceCode",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CertificateRecord": {
+      "title": "CertificateRecord",
+      "description": "Publicly verifiable Qazaqsha proficiency certificate issued upon passing a level exam (>70%) with active entitlement.",
+      "type": "object",
+      "properties": {
+        "certId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "learnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1"]
+        },
+        "examScore": {
+          "type": "integer"
+        },
+        "wordsMastered": {
+          "type": "integer"
+        },
+        "issuedDateLabel": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "certId",
+        "uid",
+        "learnerName",
+        "level",
+        "examScore",
+        "wordsMastered",
+        "issuedDateLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentSettings": {
+      "title": "PaymentSettings",
+      "description": "Direct payout settings configured by the Qazaqsha administrator.",
+      "type": "object",
+      "properties": {
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "kaspiPhoneOrLink": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "bankCardOrIban": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "bankName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "supportEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "instagramHandle": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["recipientName", "supportEmail", "instagramHandle", "updatedAt"]
+    },
+    "SupportThread": {
+      "title": "SupportThread",
+      "description": "Per-learner admin message box thread tracking signup notices, admin updates, and learner inquiries.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 10,
+          "maxLength": 160,
+          "pattern": "^[^@\\s]+@(gmail|googlemail)\\.com$"
+        },
+        "learnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "signupNotice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "lastMessageText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "lastSenderRole": {
+          "type": "string",
+          "enum": ["system", "learner", "admin"]
+        },
+        "unreadByAdmin": {
+          "type": "boolean"
+        },
+        "unreadByUser": {
+          "type": "boolean"
+        },
+        "messageCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "learnerName",
+        "signupNotice",
+        "lastMessageText",
+        "lastSenderRole",
+        "unreadByAdmin",
+        "unreadByUser",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Immutable message inside a learner's admin-learner chat thread (signup update, admin update, or learner inquiry).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["system", "learner", "admin"]
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "senderUid", "senderRole", "senderName", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Learner profile and progress document owned by the verified Gmail user and managed by the verified Admin."
+    },
+    "/users/{userId}/quizHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/QuizHistoryEntry" },
+      "description": "Completed quiz history entries belonging to the user."
+    },
+    "/users/{userId}/questionFeedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/QuestionFeedback" },
+      "description": "Per-question helpfulness ratings (1-4) and optional notes submitted by the user."
+    },
+    "/users/{userId}/srs/{wordId}": {
+      "schema": { "$ref": "#/entities/SrsEntry" },
+      "description": "Spaced-repetition scheduling state per vocabulary word for the user."
+    },
+    "/authLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuthLog" },
+      "description": "Centralized signup and login activity log for admin visibility."
+    },
+    "/paymentRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PaymentRequest" },
+      "description": "Direct payment confirmation requests for GO level, PLUS, PRO, or certificate unlocks."
+    },
+    "/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/CertificateRecord" },
+      "description": "Publicly verifiable Qazaqsha proficiency certificate credentials without private PII."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PaymentSettings" },
+      "description": "Application configuration documents such as direct payment instructions, writable only by Admin."
+    },
+    "/supportThreads/{userId}": {
+      "schema": { "$ref": "#/entities/SupportThread" },
+      "description": "Admin-only inbox summary and per-learner chat metadata thread."
+    },
+    "/supportThreads/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Individual messages between the Qazaqsha administrator and the learner."
+    }
+  }
+}

@@ -1,0 +1,250 @@
+import type { ConversationItem } from '../types';
+
+export const CONVERSATIONS: ConversationItem[] = [
+  {
+    id: 'conv-restaurant',
+    title: 'At a Restaurant',
+    level: 'A1',
+    setting: 'Ordering traditional dishes and tea in Almaty',
+    lines: [
+      { speaker: 'Даяршы (Waiter)', kz: 'Сәлеметсіз бе! Қош келдіңіз. Мәзір мінекей.', en: 'Hello! Welcome. Here is the menu.', guide: 'sä-le-met-SIZ be! qosh kel-di-NGIZ. mä-ZIR mi-ne-KEY.' },
+      { speaker: 'Қонақ (Guest)', kz: 'Рақмет! Бүгін қандай ыстық тағам бар?', en: 'Thank you! What hot dishes do you have today?', guide: 'rahq-MET! bü-GIN qahn-DAY ys-TYQ tah-GHAM bar?' },
+      { speaker: 'Даяршы (Waiter)', kz: 'Палау, бешбармақ және сорпа бар.', en: 'We have pilaf, beshbarmak, and broth soup.', guide: 'pah-LOW, besh-bahr-MAHQ jä-NE sor-PA bar.' },
+      { speaker: 'Қонақ (Guest)', kz: 'Маған бір палау және сүтті шай беріңізші.', en: 'Please give me one pilaf and tea with milk.', guide: 'mah-GHAN bir pah-LOW jä-NE süt-TI shy be-ri-NGIZ-shi.' },
+      { speaker: 'Даяршы (Waiter)', kz: 'Жақсы, қазір әкелемін.', en: 'Okay, I will bring it right away.', guide: 'jahq-SY, qah-ZIR ä-ke-le-MIN.' },
+    ],
+    comprehension: {
+      question: 'What did the guest order to drink?',
+      options: ['Black coffee', 'Tea with milk', 'Sparkling water', 'Apple juice'],
+      correct: 'Tea with milk',
+    },
+  },
+  {
+    id: 'conv-supermarket',
+    title: 'At a Supermarket',
+    level: 'A1',
+    setting: 'Asking prices and paying at checkout',
+    lines: [
+      { speaker: 'Сатып алушы (Shopper)', kz: 'Кешіріңіз, мына алма қанша тұрады?', en: 'Excuse me, how much are these apples?', guide: 'ke-shi-ri-NGIZ, my-NA ahl-MA qahn-SHA too-RAH-dy?' },
+      { speaker: 'Сатушы (Seller)', kz: 'Бір келісі сегіз жүз теңге.', en: 'One kilogram is 800 tenge.', guide: 'bir ke-li-SI se-GIZ jüz teng-GE.' },
+      { speaker: 'Сатып алушы (Shopper)', kz: 'Маған екі келі алма және бір нан беріңізші.', en: 'Please give me two kilos of apples and one bread.', guide: 'mah-GHAN ye-KI ke-LI ahl-MA jä-NE bir nahn be-ri-NGIZ-shi.' },
+      { speaker: 'Сатушы (Seller)', kz: 'Картамен төлейсіз бе, қолма-қол ма?', en: 'Will you pay by card or cash?', guide: 'kahr-tah-MEN tö-ley-SIZ be, qol-ma-QOL ma?' },
+      { speaker: 'Сатып алушы (Shopper)', kz: 'Картамен төлеймін. Рақмет!', en: 'I will pay by card. Thank you!', guide: 'kahr-tah-MEN tö-ley-MIN. rahq-MET!' },
+    ],
+    comprehension: {
+      question: 'How does the shopper decide to pay?',
+      options: ['Cash', 'Bank transfer', 'By card', 'Coupon'],
+      correct: 'By card',
+    },
+  },
+  {
+    id: 'conv-university',
+    title: 'At a University',
+    level: 'A1',
+    setting: 'Meeting a classmate on campus',
+    lines: [
+      { speaker: 'Әлия', kz: 'Сәлем! Сен бірінші курс студентісің бе?', en: 'Hi! Are you a first-year student?', guide: 'sä-LEM! sen bi-rin-SHI koors stoo-den-ti-SING be?' },
+      { speaker: 'Данияр', kz: 'Сәлем! Иә, мен информатика факультетінде оқимын.', en: 'Hi! Yes, I study in the computer science faculty.', guide: 'sä-LEM! ee-Ä, men in-for-MA-ti-ka fah-kül-te-tin-DE o-QY-myn.' },
+      { speaker: 'Әлия', kz: 'Тамаша! Келесі сабақ қай аудиторияда?', en: 'Great! Which room is the next class in?', guide: 'tah-mah-SHA! ke-le-SI sah-BAHQ qay ow-di-to-ri-ya-DA?' },
+      { speaker: 'Данияр', kz: 'Үшінші қабатта, 305-аудиторияда.', en: 'On the third floor, in room 305.', guide: 'ü-shin-SHI qah-baht-TA, üsh-jüz-be-sin-SHI ow-di-to-ri-ya-DA.' },
+    ],
+    comprehension: {
+      question: 'Which floor is the next class on?',
+      options: ['First floor', 'Second floor', 'Third floor', 'Fourth floor'],
+      correct: 'Third floor',
+    },
+  },
+  {
+    id: 'conv-transport',
+    title: 'On Public Transport',
+    level: 'A2',
+    setting: 'Checking the bus route',
+    lines: [
+      { speaker: 'Жолаушы (Passenger)', kz: 'Кешіріңіз, бұл автобус орталық алаңға бара ма?', en: 'Excuse me, does this bus go to the central square?', guide: 'ke-shi-ri-NGIZ, bool ahv-to-BOOS or-tah-LYQ ah-lang-GHA bah-RA ma?' },
+      { speaker: 'Тұрғын (Local)', kz: 'Иә, барады. Үш аялдамадан кейін түсесіз.', en: 'Yes, it does. You get off after three stops.', guide: 'ee-Ä, bah-RAH-dy. üsh ah-yahl-dah-mah-DAN ke-YIN tü-se-SIZ.' },
+      { speaker: 'Жолаушы (Passenger)', kz: 'Көп рақмет!', en: 'Thank you very much!', guide: 'köp rahq-MET!' },
+    ],
+    comprehension: {
+      question: 'After how many stops should the passenger get off?',
+      options: ['One stop', 'Two stops', 'Three stops', 'Five stops'],
+      correct: 'Three stops',
+    },
+  },
+  {
+    id: 'conv-hospital',
+    title: 'At a Hospital',
+    level: 'A2',
+    setting: 'Explaining symptoms to a doctor',
+    lines: [
+      { speaker: 'Дәрігер (Doctor)', kz: 'Кіріңіз. Не мазалап жүр?', en: 'Come in. What is bothering you?', guide: 'ki-ri-NGIZ. ne mah-zah-LAHP jür?' },
+      { speaker: 'Науқас (Patient)', kz: 'Екі күннен бері тамағым ауырып, қызуым көтеріліп тұр.', en: 'For two days my throat has been hurting and I have a fever.', guide: 'ye-KI kün-NEN be-RI tah-mah-GHYM ow-y-RYP, qy-zoo-YM kö-te-ri-LIP toor.' },
+      { speaker: 'Дәрігер (Doctor)', kz: 'Түсінікті. Көп жылы су ішіп, мына дәріні қабылдаңыз.', en: 'Understood. Drink lots of warm water and take this medicine.', guide: 'tü-si-nik-TI. köp jy-LY soo i-SHIP, my-NA dä-ri-NI qah-byl-dah-NGYZ.' },
+    ],
+    comprehension: {
+      question: 'What did the doctor advise besides taking medicine?',
+      options: ['Go jogging', 'Drink lots of warm water', 'Eat spicy food', 'Travel abroad'],
+      correct: 'Drink lots of warm water',
+    },
+  },
+  {
+    id: 'conv-friend',
+    title: 'Meeting a New Friend',
+    level: 'A1',
+    setting: 'Introducing yourself casually',
+    lines: [
+      { speaker: 'Тимур', kz: 'Сәлем! Менің атым Тимур. Сенің атың кім?', en: 'Hi! My name is Timur. What is your name?', guide: 'sä-LEM! me-NING ah-TYM Ti-moor. se-NING ah-TYNG kim?' },
+      { speaker: 'Сара', kz: 'Менің атым Сара. Мен Лондоннан келдім.', en: 'My name is Sarah. I came from London.', guide: 'me-NING ah-TYM Sah-rah. men Lon-don-NAN kel-DIM.' },
+      { speaker: 'Тимур', kz: 'Танысқаныма қуаныштымын! Қазақстанда қанша уақыт боласың?', en: 'Nice to meet you! How long will you stay in Kazakhstan?', guide: 'tah-nys-qah-ny-MA qoo-ah-nysh-TY-myn! qah-zahq-stahn-DA qahn-SHA oo-ah-QYT bo-lah-SYNG?' },
+    ],
+    comprehension: {
+      question: 'Where did Sarah come from?',
+      options: ['Astana', 'London', 'Paris', 'Tokyo'],
+      correct: 'London',
+    },
+  },
+  {
+    id: 'conv-neighbours',
+    title: 'Talking with Neighbours',
+    level: 'A2',
+    setting: 'Friendly greeting in the apartment building',
+    lines: [
+      { speaker: 'Көрші (Neighbour)', kz: 'Қайырлы кеш! Бүгін күн суып кетті ғой.', en: 'Good evening! It got quite cold today, didn’t it?', guide: 'qah-yyr-LY kesh! bü-GIN kün soo-YP ket-TI ghoy.' },
+      { speaker: 'Сіз (You)', kz: 'Қайырлы кеш! Иә, ертең қар жаууы мүмкін.', en: 'Good evening! Yes, it might snow tomorrow.', guide: 'qah-yyr-LY kesh! ee-Ä, yer-TENG qahr jah-oo-Y müm-KIN.' },
+    ],
+    comprehension: {
+      question: 'What weather might happen tomorrow?',
+      options: ['Heatwave', 'Snow', 'Thunderstorm', 'Dust storm'],
+      correct: 'Snow',
+    },
+  },
+  {
+    id: 'conv-directions',
+    title: 'Asking for Directions',
+    level: 'A1',
+    setting: 'Finding the pharmacy on foot',
+    lines: [
+      { speaker: 'Сіз (You)', kz: 'Кешіріңіз, жақын маңда дәріхана бар ма?', en: 'Excuse me, is there a pharmacy nearby?', guide: 'ke-shi-ri-NGIZ, jah-QYN mahng-DA dä-ri-khah-NA bar ma?' },
+      { speaker: 'Жүргінші (Passerby)', kz: 'Иә, осы көшемен түзу жүріп, оңға бұрылыңыз.', en: 'Yes, walk straight along this street and turn right.', guide: 'ee-Ä, o-SY kö-she-MEN tü-ZÜ jü-RIP, ong-GHA boo-ry-ly-NGYZ.' },
+    ],
+    comprehension: {
+      question: 'Which way should you turn after walking straight?',
+      options: ['Left', 'Right', 'Backwards', 'Around the park'],
+      correct: 'Right',
+    },
+  },
+  {
+    id: 'conv-phone',
+    title: 'Making Telephone Calls',
+    level: 'B1',
+    setting: 'Confirming a meeting by phone',
+    lines: [
+      { speaker: 'Асан', kz: 'Алло, сәлеметсіз бе! Бұл Асан ғой.', en: 'Hello, this is Asan speaking.', guide: 'ahl-LO, sä-le-met-SIZ be! bool Ah-san ghoy.' },
+      { speaker: 'Мадина', kz: 'Сәлеметсіз бе, Асан! Иә, тыңдап тұрмын.', en: 'Hello, Asan! Yes, I am listening.', guide: 'sä-le-met-SIZ be, Ah-san! ee-Ä, tyng-DAHP toor-MYN.' },
+      { speaker: 'Асан', kz: 'Ертең сағат он бірде кездесуіміз күшінде ме?', en: 'Is our meeting at 11 o’clock tomorrow still on?', guide: 'yer-TENG sah-GHAT on bir-DE kez-de-sü-i-MIZ kü-shin-DE me?' },
+      { speaker: 'Мадина', kz: 'Иә, әрине. Кеңседе күтемін.', en: 'Yes, of course. I will wait at the office.', guide: 'ee-Ä, ä-ri-NE. keng-se-DE kü-te-MIN.' },
+    ],
+    comprehension: {
+      question: 'At what time is the meeting scheduled?',
+      options: ['9:00', '10:00', '11:00', '14:00'],
+      correct: '11:00',
+    },
+  },
+  {
+    id: 'conv-pharmacy',
+    title: 'At the Pharmacy',
+    level: 'A2',
+    setting: 'Buying cold medicine and asking dosage instructions',
+    lines: [
+      { speaker: 'Фармацевт', kz: 'Сәлеметсіз бе! Сізге қандай дәрі керек?', en: 'Hello! What medicine do you need?', guide: 'sä-le-met-SIZ be! siz-GE qahn-DAY dä-RI ke-REK?' },
+      { speaker: 'Сатып алушы', kz: 'Бас ауруына арналған дәрі және дәрумен бар ма?', en: 'Do you have medicine for headache and vitamins?', guide: 'bahs ow-roo-y-NA ahr-nahl-GHAN dä-RI jä-NE dä-rü-MEN bar ma?' },
+      { speaker: 'Фармацевт', kz: 'Иә, мінекей. Күніне екі рет тамақтан кейін ішіңіз.', en: 'Yes, here you go. Take it twice a day after meals.', guide: 'ee-Ä, mi-ne-KEY. kü-ni-NE ye-KI ret tah-mahq-TAN ke-YIN i-shi-NGIZ.' },
+      { speaker: 'Сатып алушы', kz: 'Рақмет! Барлығы қанша теңге болды?', en: 'Thank you! How much is everything in total?', guide: 'rahq-MET! bahr-ly-GHY qahn-SHA teng-GE bol-DY?' },
+    ],
+    comprehension: {
+      question: 'When should the medicine be taken?',
+      options: ['Before sleep only', 'Twice a day after meals', 'Every hour', 'On an empty stomach'],
+      correct: 'Twice a day after meals',
+    },
+  },
+  {
+    id: 'conv-train',
+    title: 'Train Travel Across Kazakhstan',
+    level: 'A2',
+    setting: 'Boarding an express train from Astana to Almaty',
+    lines: [
+      { speaker: 'Жолсерік (Conductor)', kz: 'Қайырлы кеш! Билетіңіз бен жеке куәлігіңізді көрсетіңізші.', en: 'Good evening! Please show your ticket and ID.', guide: 'qah-yyr-LY kesh! bi-le-ti-NGIZ ben je-KE koo-ä-li-gi-ngiz-DI kör-se-ti-NGIZ-shi.' },
+      { speaker: 'Жолаушы (Passenger)', kz: 'Мінекей, төртінші вагон, он екінші орын.', en: 'Here it is, carriage four, seat twelve.', guide: 'mi-ne-KEY, tör-tin-SHI vah-GON, on ye-kin-SHI o-RYN.' },
+      { speaker: 'Жолсерік (Conductor)', kz: 'Рақмет. Пойыз Алматыға таңғы сегізде жетеді. Жайғасыңыз.', en: 'Thank you. The train arrives in Almaty at eight in the morning. Make yourself comfortable.', guide: 'rahq-MET. po-YYZ ahl-mah-ty-GHA tahng-GHY se-giz-DE je-te-DI. jay-ghah-sy-NGYZ.' },
+    ],
+    comprehension: {
+      question: 'When does the train arrive in Almaty?',
+      options: ['At 8:00 AM', 'At midnight', 'At 6:00 PM', 'At 10:00 AM'],
+      correct: 'At 8:00 AM',
+    },
+  },
+  {
+    id: 'conv-apartment',
+    title: 'Renting an Apartment',
+    level: 'B1',
+    setting: 'Calling a landlord about an apartment in Almaty',
+    lines: [
+      { speaker: 'Сіз (Caller)', kz: 'Сәлеметсіз бе! Екі бөлмелі пәтер туралы хабарландыру бойынша хабарласып тұрмын.', en: 'Hello! I am calling regarding the listing for the two-room apartment.', guide: 'sä-le-met-SIZ be! ye-KI böl-me-LI pä-TER too-rah-LY khah-bahr-lahn-dy-ROO bo-yyn-SHA khah-bahr-lah-SYP toor-MYN.' },
+      { speaker: 'Пәтер иесі (Owner)', kz: 'Сәлеметсіз бе! Иә, пәтер бос. Метро станциясынан жаяу бес минуттық жерде.', en: 'Hello! Yes, the apartment is available. It is a five-minute walk from the metro station.', guide: 'sä-le-met-SIZ be! ee-Ä, pä-TER bos. met-RO stahn-tsi-yah-sy-NAN jah-YOW bes mi-noot-TYQ jer-DE.' },
+      { speaker: 'Сіз (Caller)', kz: 'Бүгін кешкі алтыда келіп көруге бола ма?', en: 'May I come look at it today at six in the evening?', guide: 'bü-GIN kesh-KI ahl-ty-DA ke-LIP kö-rü-GE bo-LA ma?' },
+      { speaker: 'Пәтер иесі (Owner)', kz: 'Әрине, мекенжайды хабарламамен жіберемін.', en: 'Of course, I will send the address by text message.', guide: 'ä-ri-NE, me-ken-jay-DY khah-bahr-lah-mah-MEN ji-be-re-MIN.' },
+    ],
+    comprehension: {
+      question: 'How far is the apartment from the metro station?',
+      options: ['Five minutes on foot', 'Twenty minutes by bus', 'One hour by train', 'Right across the river'],
+      correct: 'Five minutes on foot',
+    },
+  },
+  {
+    id: 'conv-nauryz',
+    title: 'Celebrating Nauryz Holiday',
+    level: 'B1',
+    setting: 'Wishing neighbours well and tasting Nauryz Kozhe',
+    lines: [
+      { speaker: 'Айгүл', kz: 'Наурыз мерекесі құтты болсын! Ұлыс оң болсын, ақ мол болсын!', en: 'Happy Nauryz holiday! May the new year bring prosperity and abundance!', guide: 'now-RYZ me-re-ke-SI qoot-TY bol-SYN! oo-LYS ong bol-SYN, ahq mol bol-SYN!' },
+      { speaker: 'Нұрлан', kz: 'Рақмет! Бірге болсын! Киіз үйдің жанындағы дастарқаннан дәм татыңыз.', en: 'Thank you, the same to you! Please taste dishes from the table beside the yurt.', guide: 'rahq-MET! bir-GE bol-SYN! ki-YIZ üy-DING jah-nyn-dah-GHY dahs-tahr-qahn-NAN däm tah-ty-NGYZ.' },
+      { speaker: 'Айгүл', kz: 'Наурыз көже өте дәмді екен! Ыстық бауырсақ та бар ма?', en: 'The Nauryz kozhe is delicious! Are there warm baursaks too?', guide: 'now-RYZ kö-JE ö-TE däm-DI ye-KEN! ys-TYQ bow-yr-SAHQ tah bar ma?' },
+    ],
+    comprehension: {
+      question: 'What traditional festive drink/soup did Aigul praise?',
+      options: ['Green tea', 'Nauryz kozhe', 'Apple compote', 'Orange juice'],
+      correct: 'Nauryz kozhe',
+    },
+  },
+  {
+    id: 'conv-interview',
+    title: 'Job Interview in Astana',
+    level: 'B2',
+    setting: 'Discussing professional experience at a tech company',
+    lines: [
+      { speaker: 'Менеджер', kz: 'Қош келдіңіз! Өзіңіздің жұмыс тәжірибеңіз туралы қысқаша айтып берсеңіз.', en: 'Welcome! Could you briefly tell us about your work experience?', guide: 'qosh kel-di-NGIZ! ö-zi-ngiz-DING joo-MYS tä-ji-ri-be-NGIZ too-rah-LY qys-qah-SHA ay-TYP ber-se-NGIZ.' },
+      { speaker: 'Үміткер (Candidate)', kz: 'Рақмет. Соңғы үш жылда бағдарламашы болып жұмыс істедім және екі ірі жобаны сәтті аяқтадым.', en: 'Thank you. Over the past three years I worked as a developer and successfully completed two major projects.', guide: 'rahq-MET. song-GHY üsh jyl-DA bahgh-dahr-lah-mah-SHY bo-LYP joo-MYS is-te-DIM jä-NE ye-KI i-RI jo-bah-NY sät-TI ah-yahq-tah-DYM.' },
+      { speaker: 'Менеджер', kz: 'Өте жақсы. Егер біздің командаға қосылсаңыз, алғашқы айда қандай нәтиже көрсете аласыз?', en: 'Very good. If you join our team, what results can you demonstrate in the first month?', guide: 'ö-TE jahq-SY. ye-GER biz-DING ko-mahn-dah-GHA qo-syl-sah-NGYZ, ahl-ghahsh-QHY ay-DA qahn-DAY nä-ti-JE kör-se-TE ah-lah-SYZ?' },
+    ],
+    comprehension: {
+      question: 'How long has the candidate worked as a software developer?',
+      options: ['One year', 'Two years', 'Three years', 'Five years'],
+      correct: 'Three years',
+    },
+  },
+  {
+    id: 'conv-seminar',
+    title: 'University Seminar & Debate',
+    level: 'C1',
+    setting: 'Presenting structured arguments on AI and education',
+    lines: [
+      { speaker: 'Профессор', kz: 'Бүгінгі пікірталаста жасанды интеллекттің білім саласына әсерін талқылаймыз.', en: 'In today’s debate we will discuss the impact of artificial intelligence on the education sector.', guide: 'bü-gin-GI pi-kir-tah-lahs-TA jah-sahn-DY in-tel-lekt-TING bi-LIM sah-lah-sy-NA ä-se-RIN tahl-qy-LAY-myz.' },
+      { speaker: 'Спикер 1', kz: 'Менің ойымша, жасанды интеллект оқу үдерісін дараландыруға мүмкіндік береді. Сонымен қатар, ол қолжетімділікті арттырады.', en: 'In my opinion, AI allows personalizing the learning process. Furthermore, it increases accessibility.', guide: 'me-NING o-yym-SHA, jah-sahn-DY in-tel-LEKT o-QOO ü-de-ri-SIN dah-rah-lahn-dy-roo-GHA müm-kin-DIK be-re-DI.' },
+      { speaker: 'Спикер 2', kz: 'Дегенмен, деректер қауіпсіздігі мен академиялық адалдықты сақтау үшін нақты ережелер қажет деп ойлаймын.', en: 'Nevertheless, I believe clear rules are needed to protect data security and academic integrity.', guide: 'de-gen-MEN, de-rek-TER qah-wip-siz-di-GI men ah-kah-de-mi-yah-LYQ ah-dahl-dyq-TY sahq-TOW ü-SHIN nahq-TY ye-re-je-LER qah-JET dep oy-LAY-myn.' },
+    ],
+    comprehension: {
+      question: 'What concern did Speaker 2 raise using "Дегенмен"?',
+      options: ['Classroom seating', 'Data security and academic integrity', 'Bus schedules', 'Exam dates'],
+      correct: 'Data security and academic integrity',
+    },
+  },
+];
