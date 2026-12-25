@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   onSnapshot,
@@ -13,7 +14,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { ADMIN_EMAIL, auth, db, handleFirestoreError, isGmailAddress, OperationType } from '../firebase';
+import { ADMIN_EMAIL, auth, db, handleFirestoreError, isAdminEmail, isGmailAddress, OperationType } from '../firebase';
 import { COURSE_LEVELS } from '../data/courses';
 import type {
   AdminUserSummary,
@@ -40,10 +41,13 @@ import {
   CERTIFICATE_PRICE_KZT,
   DEFAULT_USER_STATE,
   getTodayISO,
+  isValidReferralCode,
   LEVEL_PRICE_KZT,
+  normalizeReferralCode,
   PLUS_PRICE_KZT,
   PRO_PRICE_KZT,
   QAZAQSHA_CONTACT,
+  ACTIVE_REFERRAL_CODE,
 } from './storage';
 
 const LEVELS: LevelCode[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
@@ -51,11 +55,180 @@ const TIERS: MembershipTier[] = ['free', 'go', 'plus', 'pro'];
 const GOALS = [5, 10, 15, 30] as const;
 const VALID_UID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 
+function getFirestoreErrorCode(err: unknown): string {
+  return typeof err === 'object' && err !== null && 'code' in err
+    ? String((err as { code?: unknown }).code || '')
+    : '';
+}
+
+async function getTokenEmailVerifiedClaim(uid: string, forceRefresh = false): Promise<boolean> {
+  const current = auth.currentUser;
+  if (!current || current.uid !== uid) return false;
+  try {
+    let tokenResult = await current.getIdTokenResult(forceRefresh);
+    if (tokenResult.claims.email_verified !== true && !forceRefresh) {
+      await current.reload().catch(() => undefined);
+      if (current.emailVerified) {
+        tokenResult = await current.getIdTokenResult(true);
+      }
+    }
+    return tokenResult.claims.email_verified === true;
+  } catch {
+    return false;
+  }
+}
+
+interface AuthDiagSummary {
+  expectedUid: string;
+  actualUid: string;
+  uidMatch: boolean;
+  emailVerified: boolean;
+  claimVerified: boolean | null;
+  tokenErr: string;
+  provider: string;
+}
+
+async function collectAuthDiag(uid: string, forceRefresh = false): Promise<AuthDiagSummary> {
+  if (typeof auth.authStateReady === 'function') {
+    await auth.authStateReady().catch(() => undefined);
+  }
+  const current = auth.currentUser;
+  if (!current) {
+    return {
+      expectedUid: uid,
+      actualUid: 'none',
+      uidMatch: false,
+      emailVerified: false,
+      claimVerified: null,
+      tokenErr: 'no_current_user',
+      provider: 'none',
+    };
+  }
+  let claimVerified: boolean | null = null;
+  let tokenErr = 'none';
+  try {
+    const tokenResult = await current.getIdTokenResult(forceRefresh);
+    claimVerified = tokenResult.claims.email_verified === true;
+  } catch (err) {
+    tokenErr = getFirestoreErrorCode(err) || (err instanceof Error ? err.message.slice(0, 60) : 'token_error');
+  }
+  const provider = current.providerData?.[0]?.providerId || 'unknown';
+  return {
+    expectedUid: uid,
+    actualUid: current.uid,
+    uidMatch: current.uid === uid,
+    emailVerified: Boolean(current.emailVerified),
+    claimVerified,
+    tokenErr,
+    provider,
+  };
+}
+
+function attachDiagToError(err: unknown, diag: AuthDiagSummary): unknown {
+  if (err instanceof Error) {
+    const enriched = new Error(err.message);
+    (enriched as Error & { code?: string; authDiag?: AuthDiagSummary }).code = getFirestoreErrorCode(err);
+    (enriched as Error & { code?: string; authDiag?: AuthDiagSummary }).authDiag = diag;
+    return enriched;
+  }
+  return err;
+}
+
+function handleFirestoreErrorWithDiag(
+  err: unknown,
+  op: OperationType,
+  path: string,
+  diag?: AuthDiagSummary
+): never {
+  try {
+    handleFirestoreError(err, op, path);
+  } catch (wrapped) {
+    if (diag && wrapped instanceof Error) {
+      try {
+        const parsed = JSON.parse(wrapped.message) as Record<string, unknown>;
+        parsed.diag = diag;
+        throw new Error(JSON.stringify(parsed));
+      } catch (reparseErr) {
+        if (reparseErr instanceof Error && reparseErr.message.startsWith('{')) {
+          throw reparseErr;
+        }
+      }
+    }
+    throw wrapped;
+  }
+}
+
+async function ensureFreshVerifiedToken(uid: string): Promise<AuthDiagSummary> {
+  if (typeof auth.authStateReady === 'function') {
+    await auth.authStateReady().catch(() => undefined);
+  }
+  // Briefly wait if Firebase Auth's currentUser reference lags behind React state
+  if (!auth.currentUser || auth.currentUser.uid !== uid) {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((res) => setTimeout(res, 150));
+      if (auth.currentUser && auth.currentUser.uid === uid) break;
+    }
+  }
+  const current = auth.currentUser;
+  if (!current || current.uid !== uid) {
+    return collectAuthDiag(uid, false);
+  }
+  try {
+    const tokenResult = await current.getIdTokenResult(false);
+    if (tokenResult.claims.email_verified !== true) {
+      await current.reload().catch(() => undefined);
+      if (current.emailVerified) {
+        await current.getIdToken(true);
+        await new Promise((res) => setTimeout(res, 250));
+      }
+    }
+  } catch {
+    // Captured in collectAuthDiag below
+  }
+  return collectAuthDiag(uid, false);
+}
+
+async function withCurrentAuthRetry<T>(fn: () => Promise<T>): Promise<T> {
+  if (typeof auth.authStateReady === 'function') {
+    await auth.authStateReady().catch(() => undefined);
+  }
+  const uid = auth.currentUser?.uid;
+  return uid ? withAuthRetry(uid, fn) : withTransientRetry(fn);
+}
+
+async function withAuthRetry<T>(uid: string, fn: () => Promise<T>): Promise<T> {
+  if (typeof auth.authStateReady === 'function') {
+    await auth.authStateReady().catch(() => undefined);
+  }
+  try {
+    return await withTransientRetry(fn);
+  } catch (err) {
+    if (
+      getFirestoreErrorCode(err) === 'permission-denied' &&
+      auth.currentUser &&
+      auth.currentUser.uid === uid
+    ) {
+      await auth.currentUser.reload().catch(() => undefined);
+      let refreshErr: unknown = null;
+      try {
+        await auth.currentUser.getIdToken(true);
+      } catch (tokErr) {
+        refreshErr = tokErr;
+      }
+      await new Promise((res) => setTimeout(res, 350));
+      if (refreshErr) {
+        const diag = await collectAuthDiag(uid, false);
+        diag.tokenErr = getFirestoreErrorCode(refreshErr) || 'refresh_failed';
+        throw attachDiagToError(err, diag);
+      }
+      return await withTransientRetry(fn);
+    }
+    throw err;
+  }
+}
+
 function isTransientFirestoreError(err: unknown): boolean {
-  const code =
-    typeof err === 'object' && err !== null && 'code' in err
-      ? String((err as { code?: unknown }).code || '')
-      : '';
+  const code = getFirestoreErrorCode(err);
   return (
     code === 'unavailable' ||
     code === 'deadline-exceeded' ||
@@ -339,7 +512,7 @@ export async function registerPendingSignup(
         'Learner';
       const cleanPhotoUrl = sanitizePhotoUrl(photoURL);
 
-      const snap = await withTransientRetry(() => getDoc(userRef));
+      const snap = await withAuthRetry(uid, () => getDoc(userRef));
       if (snap.exists()) {
         // Preserve existing learning data; only repair missing displayName/photoURL if verified
         const existingData = snap.data();
@@ -368,21 +541,46 @@ export async function registerPendingSignup(
       };
       const payload = extractProfilePayload(baseState, uid, cleanEmail, cleanPhotoUrl);
 
-      await withTransientRetry(() =>
-        setDoc(userRef, {
-          ...payload,
-          membershipTier: 'free',
-          isBlocked: false,
-          accountStatus: 'active',
-          role: 'student',
-          emailVerified: false,
-          loginCount: 1,
-          lastEventType: 'signup',
-          lastLoginAt: serverTimestamp(),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        })
-      );
+      const writePendingUserDoc = async (verifiedFlag: boolean) => {
+        await withTransientRetry(() =>
+          setDoc(userRef, {
+            ...payload,
+            membershipTier: 'free',
+            isBlocked: false,
+            accountStatus: 'active',
+            role: 'student',
+            emailVerified: verifiedFlag,
+            loginCount: 1,
+            lastEventType: 'signup',
+            lastLoginAt: serverTimestamp(),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          })
+        );
+      };
+
+      const initialVerified = await getTokenEmailVerifiedClaim(uid, false);
+      try {
+        await writePendingUserDoc(initialVerified);
+      } catch (writeErr) {
+        const code = getFirestoreErrorCode(writeErr);
+        if (code === 'permission-denied') {
+          // Handle concurrent create race (e.g. loadOrCreateUserState just created users/{uid})
+          const retrySnap = await withTransientRetry(() => getDoc(userRef)).catch(() => null);
+          if (retrySnap && retrySnap.exists()) {
+            return;
+          }
+          if (auth.currentUser && auth.currentUser.uid === uid) {
+            await auth.currentUser.reload().catch(() => undefined);
+            const refreshedVerified = await getTokenEmailVerifiedClaim(uid, true);
+            await writePendingUserDoc(refreshedVerified);
+          } else {
+            throw writeErr;
+          }
+        } else {
+          throw writeErr;
+        }
+      }
 
       const sessionKey = `qazaqpath_auth_recorded_${uid}`;
       if (typeof sessionStorage !== 'undefined') {
@@ -393,7 +591,8 @@ export async function registerPendingSignup(
         ensureInitialSignupSupportThread(uid, cleanEmail, resolvedName, ''),
       ]);
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, userDocPath);
+      const diag = await collectAuthDiag(uid, false).catch(() => undefined);
+      handleFirestoreErrorWithDiag(err, OperationType.WRITE, userDocPath, diag);
     } finally {
       pendingSignupInFlight.delete(uid);
     }
@@ -401,6 +600,76 @@ export async function registerPendingSignup(
 
   pendingSignupInFlight.set(uid, task);
   return task;
+}
+
+function hydrateUserStateFromDoc(
+  data: Record<string, unknown>,
+  email: string,
+  displayName: string | null | undefined,
+  fallback: UserState
+): { state: UserState; resolvedName: string; storedName: string } {
+  const unlockedLevels = sanitizeLevelList(data.unlockedLevels);
+  const rawTier = sanitizeTier(data.membershipTier);
+  const effectiveTier: MembershipTier =
+    rawTier !== 'free' ? rawTier : unlockedLevels.length > 0 ? 'go' : 'free';
+  const fallbackPrefix = (email.split('@')[0] || '').slice(0, 60);
+  const cleanDisplayName = (displayName || '').trim().slice(0, 60);
+  const storedName =
+    typeof data.learnerName === 'string' && data.learnerName.trim()
+      ? data.learnerName
+      : typeof data.displayName === 'string' && data.displayName.trim()
+      ? data.displayName
+      : fallback.learnerName;
+  const resolvedName =
+    cleanDisplayName && (storedName === 'Learner' || storedName === fallbackPrefix)
+      ? cleanDisplayName
+      : storedName;
+
+  const state: UserState = {
+    ...fallback,
+    learnerName: resolvedName,
+    phoneNumber: typeof data.phoneNumber === 'string' ? data.phoneNumber : '',
+    level: LEVELS.includes(data.level as LevelCode) ? (data.level as LevelCode) : 'A1',
+    dailyGoalMinutes: GOALS.includes(data.dailyGoalMinutes as 5 | 10 | 15 | 30)
+      ? (data.dailyGoalMinutes as 5 | 10 | 15 | 30)
+      : 10,
+    streak: typeof data.streak === 'number' ? data.streak : 1,
+    lastActiveDate:
+      typeof data.lastActiveDate === 'string' ? data.lastActiveDate : getTodayISO(),
+    minutesToday: typeof data.minutesToday === 'number' ? data.minutesToday : 0,
+    totalMinutes: typeof data.totalMinutes === 'number' ? data.totalMinutes : 0,
+    weeklyActivity: sanitizeWeekly(data.weeklyActivity),
+    showTransliteration:
+      typeof data.showTransliteration === 'boolean' ? data.showTransliteration : true,
+    completedLessons: sanitizeStringList(data.completedLessons, 200),
+    exploredLetters: sanitizeStringList(data.exploredLetters, 50),
+    alphabetDrillsCompleted:
+      typeof data.alphabetDrillsCompleted === 'number' ? data.alphabetDrillsCompleted : 0,
+    completedGrammarTopics: sanitizeStringList(data.completedGrammarTopics, 50),
+    completedConversations: sanitizeStringList(data.completedConversations, 50),
+    completedListening: sanitizeStringList(data.completedListening, 50),
+    speakingExercisesCompleted:
+      typeof data.speakingExercisesCompleted === 'number'
+        ? data.speakingExercisesCompleted
+        : 0,
+    learnedWordIds: sanitizeStringList(data.learnedWordIds, 2000),
+    favoriteWordIds: sanitizeStringList(data.favoriteWordIds, 2000),
+    personalWordIds: sanitizeStringList(data.personalWordIds, 2000),
+    membershipTier: effectiveTier,
+    isBlocked: data.isBlocked === true || data.accountStatus === 'suspended',
+    blockedReason: typeof data.blockedReason === 'string' ? data.blockedReason : '',
+    placementLevel: LEVELS.includes(data.placementLevel as LevelCode)
+      ? (data.placementLevel as LevelCode)
+      : undefined,
+    placementScore: typeof data.placementScore === 'number' ? data.placementScore : undefined,
+    examScores: sanitizeExamScores(data.examScores),
+    unlockedLevels,
+    unlockedCertificates: sanitizeLevelList(data.unlockedCertificates),
+    referralCode:
+      typeof data.referralCode === 'string' && data.referralCode ? data.referralCode : undefined,
+  };
+
+  return { state, resolvedName, storedName };
 }
 
 export async function loadOrCreateUserState(
@@ -422,9 +691,14 @@ export async function loadOrCreateUserState(
   const userDocPath = `users/${uid}`;
   const userRef = doc(db, 'users', uid);
 
+  const effectiveDisplayName =
+    (displayName || '').trim() ||
+    (auth.currentUser && auth.currentUser.uid === uid ? auth.currentUser.displayName || '' : '').trim() ||
+    null;
+
   let baseState: UserState = {
     ...DEFAULT_USER_STATE,
-    learnerName: (displayName || email.split('@')[0] || 'Learner').slice(0, 60),
+    learnerName: (effectiveDisplayName || email.split('@')[0] || 'Learner').slice(0, 60),
   };
 
   let isNewSignup = false;
@@ -444,128 +718,102 @@ export async function loadOrCreateUserState(
   };
   const cleanPhotoUrl = sanitizePhotoUrl(photoURL);
 
+  const initialDiag = await ensureFreshVerifiedToken(uid);
+
+  let snap;
   try {
-    const snap = await withTransientRetry(() => getDoc(userRef));
-    if (snap.exists()) {
-      const data = snap.data();
-      existingLoginCount = typeof data.loginCount === 'number' ? data.loginCount : 1;
-      existingSummaryStats = {
-        quizCount: Math.max(0, Math.min(100000, Math.round(Number(data.quizCount || 0) || 0))),
-        quizAvgAccuracy: Math.max(
-          0,
-          Math.min(100, Math.round(Number(data.quizAvgAccuracy || 0) || 0))
-        ),
-        feedbackCount: Math.max(
-          0,
-          Math.min(100000, Math.round(Number(data.feedbackCount || 0) || 0))
-        ),
-        avgHelpfulness: Math.max(
-          0,
-          Math.min(4, Number((Number(data.avgHelpfulness || 0) || 0).toFixed(2)))
-        ),
-      };
-      shouldMarkVerified = data.emailVerified !== true;
-      needsStandardFieldBackfill =
-        !data.displayName ||
-        !data.completedLevels ||
-        (Boolean(cleanPhotoUrl) && !data.photoURL);
-
-      const rawPhoto = data.photoURL;
-      if (
-        rawPhoto !== undefined &&
-        rawPhoto !== null &&
-        rawPhoto !== '' &&
-        (typeof rawPhoto !== 'string' ||
-          rawPhoto.length > 400 ||
-          !/^https?:\/\//i.test(rawPhoto))
-      ) {
-        healPhotoUrl = true;
-        needsLegacyFieldHeal = true;
+    try {
+      snap = await withAuthRetry(uid, () => getDoc(userRef));
+    } catch (firstErr) {
+      if (getFirestoreErrorCode(firstErr) === 'permission-denied') {
+        if (auth.currentUser && auth.currentUser.uid === uid) {
+          await auth.currentUser.reload().catch(() => undefined);
+          await auth.currentUser.getIdToken(true).catch(() => undefined);
+          await new Promise((res) => setTimeout(res, 400));
+        }
+        snap = await getDocFromServer(userRef);
+      } else {
+        throw firstErr;
       }
+    }
+  } catch (err) {
+    const finalDiag =
+      err instanceof Error && 'authDiag' in err && (err as { authDiag?: AuthDiagSummary }).authDiag
+        ? (err as { authDiag: AuthDiagSummary }).authDiag
+        : await collectAuthDiag(uid, false).catch(() => initialDiag);
+    handleFirestoreErrorWithDiag(err, OperationType.GET, userDocPath, finalDiag);
+  }
 
-      const rawPlacementLevel = data.placementLevel;
-      if (
-        rawPlacementLevel !== undefined &&
-        rawPlacementLevel !== null &&
-        rawPlacementLevel !== '' &&
-        !LEVELS.includes(rawPlacementLevel as LevelCode)
-      ) {
-        healPlacementLevel = true;
-        needsLegacyFieldHeal = true;
-      }
+  if (snap.exists()) {
+    const data = snap.data();
+    existingLoginCount = typeof data.loginCount === 'number' ? data.loginCount : 1;
+    existingSummaryStats = {
+      quizCount: Math.max(0, Math.min(100000, Math.round(Number(data.quizCount || 0) || 0))),
+      quizAvgAccuracy: Math.max(
+        0,
+        Math.min(100, Math.round(Number(data.quizAvgAccuracy || 0) || 0))
+      ),
+      feedbackCount: Math.max(
+        0,
+        Math.min(100000, Math.round(Number(data.feedbackCount || 0) || 0))
+      ),
+      avgHelpfulness: Math.max(
+        0,
+        Math.min(4, Number((Number(data.avgHelpfulness || 0) || 0).toFixed(2)))
+      ),
+    };
+    shouldMarkVerified = data.emailVerified !== true;
+    needsStandardFieldBackfill =
+      !data.displayName ||
+      !data.completedLevels ||
+      (Boolean(cleanPhotoUrl) && !data.photoURL);
 
-      const rawPlacementScore = data.placementScore;
-      if (
-        rawPlacementScore !== undefined &&
-        rawPlacementScore !== null &&
-        (typeof rawPlacementScore !== 'number' ||
-          !Number.isFinite(rawPlacementScore) ||
-          rawPlacementScore < 0 ||
-          rawPlacementScore > 100)
-      ) {
-        healPlacementScore = true;
-        needsLegacyFieldHeal = true;
-      }
+    const rawPhoto = data.photoURL;
+    if (
+      rawPhoto !== undefined &&
+      rawPhoto !== null &&
+      rawPhoto !== '' &&
+      (typeof rawPhoto !== 'string' ||
+        rawPhoto.length > 400 ||
+        !/^https?:\/\//i.test(rawPhoto))
+    ) {
+      healPhotoUrl = true;
+      needsLegacyFieldHeal = true;
+    }
 
-      const unlockedLevels = sanitizeLevelList(data.unlockedLevels);
-      const rawTier = sanitizeTier(data.membershipTier);
-      const effectiveTier: MembershipTier =
-        rawTier !== 'free' ? rawTier : unlockedLevels.length > 0 ? 'go' : 'free';
-      const fallbackPrefix = (email.split('@')[0] || '').slice(0, 60);
-      const cleanDisplayName = (displayName || '').trim().slice(0, 60);
-      const storedName =
-        typeof data.learnerName === 'string' && data.learnerName.trim()
-          ? data.learnerName
-          : typeof data.displayName === 'string' && data.displayName.trim()
-          ? data.displayName
-          : baseState.learnerName;
-      const resolvedName =
-        cleanDisplayName && (storedName === 'Learner' || storedName === fallbackPrefix)
-          ? cleanDisplayName
-          : storedName;
-      if (resolvedName !== storedName) {
-        upgradedLearnerName = resolvedName;
-      }
-      baseState = {
-        ...baseState,
-        learnerName: resolvedName,
-        phoneNumber: typeof data.phoneNumber === 'string' ? data.phoneNumber : '',
-        level: LEVELS.includes(data.level) ? data.level : 'A1',
-        dailyGoalMinutes: GOALS.includes(data.dailyGoalMinutes) ? data.dailyGoalMinutes : 10,
-        streak: typeof data.streak === 'number' ? data.streak : 1,
-        lastActiveDate:
-          typeof data.lastActiveDate === 'string' ? data.lastActiveDate : getTodayISO(),
-        minutesToday: typeof data.minutesToday === 'number' ? data.minutesToday : 0,
-        totalMinutes: typeof data.totalMinutes === 'number' ? data.totalMinutes : 0,
-        weeklyActivity: sanitizeWeekly(data.weeklyActivity),
-        showTransliteration:
-          typeof data.showTransliteration === 'boolean' ? data.showTransliteration : true,
-        completedLessons: sanitizeStringList(data.completedLessons, 200),
-        exploredLetters: sanitizeStringList(data.exploredLetters, 50),
-        alphabetDrillsCompleted:
-          typeof data.alphabetDrillsCompleted === 'number' ? data.alphabetDrillsCompleted : 0,
-        completedGrammarTopics: sanitizeStringList(data.completedGrammarTopics, 50),
-        completedConversations: sanitizeStringList(data.completedConversations, 50),
-        completedListening: sanitizeStringList(data.completedListening, 50),
-        speakingExercisesCompleted:
-          typeof data.speakingExercisesCompleted === 'number'
-            ? data.speakingExercisesCompleted
-            : 0,
-        learnedWordIds: sanitizeStringList(data.learnedWordIds, 2000),
-        favoriteWordIds: sanitizeStringList(data.favoriteWordIds, 2000),
-        personalWordIds: sanitizeStringList(data.personalWordIds, 2000),
-        membershipTier: effectiveTier,
-        isBlocked: data.isBlocked === true || data.accountStatus === 'suspended',
-        blockedReason: typeof data.blockedReason === 'string' ? data.blockedReason : '',
-        placementLevel: LEVELS.includes(data.placementLevel) ? data.placementLevel : undefined,
-        placementScore: typeof data.placementScore === 'number' ? data.placementScore : undefined,
-        examScores: sanitizeExamScores(data.examScores),
-        unlockedLevels,
-        unlockedCertificates: sanitizeLevelList(data.unlockedCertificates),
-      };
-    } else {
-      isNewSignup = true;
-      const payload = extractProfilePayload(baseState, uid, email, cleanPhotoUrl);
+    const rawPlacementLevel = data.placementLevel;
+    if (
+      rawPlacementLevel !== undefined &&
+      rawPlacementLevel !== null &&
+      rawPlacementLevel !== '' &&
+      !LEVELS.includes(rawPlacementLevel as LevelCode)
+    ) {
+      healPlacementLevel = true;
+      needsLegacyFieldHeal = true;
+    }
+
+    const rawPlacementScore = data.placementScore;
+    if (
+      rawPlacementScore !== undefined &&
+      rawPlacementScore !== null &&
+      (typeof rawPlacementScore !== 'number' ||
+        !Number.isFinite(rawPlacementScore) ||
+        rawPlacementScore < 0 ||
+        rawPlacementScore > 100)
+    ) {
+      healPlacementScore = true;
+      needsLegacyFieldHeal = true;
+    }
+
+    const hydrated = hydrateUserStateFromDoc(data, email, effectiveDisplayName, baseState);
+    if (hydrated.resolvedName !== hydrated.storedName) {
+      upgradedLearnerName = hydrated.resolvedName;
+    }
+    baseState = hydrated.state;
+  } else {
+    isNewSignup = true;
+    const payload = extractProfilePayload(baseState, uid, email, cleanPhotoUrl);
+    const writeVerifiedUserDoc = async (verifiedFlag: boolean) => {
       await withTransientRetry(() =>
         setDoc(userRef, {
           ...payload,
@@ -573,7 +821,7 @@ export async function loadOrCreateUserState(
           isBlocked: false,
           accountStatus: 'active',
           role: 'student',
-          emailVerified: true,
+          emailVerified: verifiedFlag,
           loginCount: 1,
           lastEventType: 'signup',
           lastLoginAt: serverTimestamp(),
@@ -581,9 +829,42 @@ export async function loadOrCreateUserState(
           updatedAt: serverTimestamp(),
         })
       );
+    };
+    try {
+      const initialVerified = await getTokenEmailVerifiedClaim(uid, false);
+      try {
+        await writeVerifiedUserDoc(initialVerified);
+      } catch (writeErr) {
+        const code = getFirestoreErrorCode(writeErr);
+        if (code === 'permission-denied') {
+          // Handle concurrent create race (e.g. registerPendingSignup just created users/{uid})
+          const retrySnap = await withAuthRetry(uid, () => getDoc(userRef)).catch(() => null);
+          if (retrySnap && retrySnap.exists()) {
+            isNewSignup = false;
+            const retryData = retrySnap.data();
+            existingLoginCount = typeof retryData.loginCount === 'number' ? retryData.loginCount : 1;
+            shouldMarkVerified = retryData.emailVerified !== true;
+            const hydrated = hydrateUserStateFromDoc(retryData, email, effectiveDisplayName, baseState);
+            if (hydrated.resolvedName !== hydrated.storedName) {
+              upgradedLearnerName = hydrated.resolvedName;
+            }
+            baseState = hydrated.state;
+          } else if (auth.currentUser && auth.currentUser.uid === uid) {
+            await auth.currentUser.reload().catch(() => undefined);
+            const refreshedVerified = await getTokenEmailVerifiedClaim(uid, true);
+            await new Promise((res) => setTimeout(res, 300));
+            await writeVerifiedUserDoc(refreshedVerified);
+          } else {
+            throw writeErr;
+          }
+        } else {
+          throw writeErr;
+        }
+      }
+    } catch (err) {
+      const finalDiag = await collectAuthDiag(uid, false).catch(() => initialDiag);
+      handleFirestoreErrorWithDiag(err, OperationType.CREATE, userDocPath, finalDiag);
     }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, userDocPath);
   }
 
   // Normalize streak and daily minutes across days
@@ -617,6 +898,12 @@ export async function loadOrCreateUserState(
         baseState.learnerName,
         baseState.phoneNumber
       ),
+      ensureVerifiedJoinNotification(
+        uid,
+        email,
+        baseState.learnerName,
+        baseState.phoneNumber
+      ),
     ]);
   } else if (
     !baseState.isBlocked &&
@@ -642,7 +929,10 @@ export async function loadOrCreateUserState(
       lastLoginAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
-    if (shouldMarkVerified) {
+    const tokenClaimVerified = shouldMarkVerified
+      ? await getTokenEmailVerifiedClaim(uid, true)
+      : false;
+    if (shouldMarkVerified && tokenClaimVerified) {
       loginPatch.emailVerified = true;
     }
     if (dayRolledOver) {
@@ -696,10 +986,18 @@ export async function loadOrCreateUserState(
     }
     if (isFreshSessionLogin || shouldMarkVerified) {
       void appendAuthLog(uid, email, baseState.phoneNumber, baseState.learnerName, 'login');
+      if (tokenClaimVerified || !shouldMarkVerified) {
+        void ensureVerifiedJoinNotification(
+          uid,
+          email,
+          baseState.learnerName,
+          baseState.phoneNumber
+        );
+      }
     }
   }
 
-  // Load bounded subcollections in parallel
+  // Load bounded subcollections in parallel (skip for brand-new accounts with no history yet)
   const quizPath = `users/${uid}/quizHistory`;
   const feedbackPath = `users/${uid}/questionFeedback`;
   const srsPath = `users/${uid}/srs`;
@@ -708,49 +1006,79 @@ export async function loadOrCreateUserState(
   let questionFeedback: QuestionFeedbackItem[] = [];
   const srs: Record<string, SrsEntry> = {};
 
-  try {
-    const [quizSnap, feedbackSnap, srsSnap] = await Promise.all([
-      getDocs(query(collection(db, quizPath), where('uid', '==', uid), limit(100))),
-      getDocs(query(collection(db, feedbackPath), where('uid', '==', uid), limit(100))),
-      getDocs(query(collection(db, srsPath), where('uid', '==', uid), limit(250))),
-    ]);
+  if (!isNewSignup) {
+    const loadSubcollection = async (path: string) => {
+      try {
+        return await withAuthRetry(uid, () =>
+          getDocs(
+            query(collection(db, path), where('uid', '==', uid), limit(path === srsPath ? 250 : 100))
+          )
+        );
+      } catch (err) {
+        // Preserve full structured diagnostic context without discarding the loaded main profile
+        try {
+          handleFirestoreError(err, OperationType.LIST, path);
+        } catch {
+          return null;
+        }
+      }
+    };
 
-    quizHistory = quizSnap.docs
-      .map((d) => d.data())
-      .map((d) => ({
-        date: String(d.date || today),
-        topic: String(d.topic || 'Quiz'),
-        score: Number(d.score || 0),
-        total: Math.max(1, Number(d.total || 1)),
-      }));
+    const claimVerified = await getTokenEmailVerifiedClaim(uid, false);
+    if (claimVerified) {
+      const [quizSnap, feedbackSnap, srsSnap] = await Promise.all([
+        loadSubcollection(quizPath),
+        loadSubcollection(feedbackPath),
+        loadSubcollection(srsPath),
+      ]);
 
-    questionFeedback = feedbackSnap.docs
-      .map((d) => d.data())
-      .map((d) => ({
-        date: String(d.date || today),
-        quizTitle: String(d.quizTitle || 'Quiz'),
-        topic: typeof d.topic === 'string' ? d.topic : undefined,
-        prompt: String(d.prompt || ''),
-        rating: ([1, 2, 3, 4].includes(Number(d.rating)) ? Number(d.rating) : 3) as 1 | 2 | 3 | 4,
-        note: typeof d.note === 'string' ? d.note : undefined,
-      }));
+      if (quizSnap) {
+        quizHistory = quizSnap.docs
+          .map((d) => d.data())
+          .map((d) => ({
+            date: String(d.date || today),
+            topic: String(d.topic || 'Quiz'),
+            score: Number(d.score || 0),
+            total: Math.max(1, Number(d.total || 1)),
+          }));
+      }
 
-    for (const d of srsSnap.docs) {
-      const data = d.data();
-      const wordId = String(data.wordId || d.id);
-      const lastRating = ['again', 'difficult', 'good', 'easy'].includes(String(data.lastRating))
-        ? (String(data.lastRating) as SrsEntry['lastRating'])
-        : 'good';
-      srs[wordId] = {
-        interval: Number(data.interval || 0),
-        repetitions: Number(data.repetitions || 0),
-        easeFactor: Number(data.easeFactor || 2.5),
-        nextReviewAt: Number(data.nextReviewAt || Date.now()),
-        lastRating,
-      };
+      if (feedbackSnap) {
+        questionFeedback = feedbackSnap.docs
+          .map((d) => d.data())
+          .map((d) => ({
+            date: String(d.date || today),
+            quizTitle: String(d.quizTitle || 'Quiz'),
+            topic: typeof d.topic === 'string' ? d.topic : undefined,
+            prompt: String(d.prompt || ''),
+            rating: ([1, 2, 3, 4].includes(Number(d.rating)) ? Number(d.rating) : 3) as
+              | 1
+              | 2
+              | 3
+              | 4,
+            note: typeof d.note === 'string' ? d.note : undefined,
+          }));
+      }
+
+      if (srsSnap) {
+        for (const d of srsSnap.docs) {
+          const data = d.data();
+          const wordId = String(data.wordId || d.id);
+          const lastRating = ['again', 'difficult', 'good', 'easy'].includes(
+            String(data.lastRating)
+          )
+            ? (String(data.lastRating) as SrsEntry['lastRating'])
+            : 'good';
+          srs[wordId] = {
+            interval: Number(data.interval || 0),
+            repetitions: Number(data.repetitions || 0),
+            easeFactor: Number(data.easeFactor || 2.5),
+            nextReviewAt: Number(data.nextReviewAt || Date.now()),
+            lastRating,
+          };
+        }
+      }
     }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, `users/${uid}`);
   }
 
   return {
@@ -770,40 +1098,56 @@ export async function saveUserProfileToFirestore(
   if (state.isBlocked) return;
   const path = `users/${uid}`;
   const ref = doc(db, 'users', uid);
+  if (typeof auth.authStateReady === 'function') {
+    await auth.authStateReady().catch(() => undefined);
+  }
   try {
+    const claimVerified = await getTokenEmailVerifiedClaim(uid, false);
     const payload = extractProfilePayload(state, uid, email, photoURL);
     const { uid: _u, email: _e, ...mutableFields } = payload;
-    await withTransientRetry(() =>
+    await withAuthRetry(uid, () =>
       updateDoc(ref, {
         ...mutableFields,
-        emailVerified: true,
+        ...(claimVerified ? { emailVerified: true } : {}),
         updatedAt: serverTimestamp(),
       })
     );
   } catch (err) {
+    let fallbackErr: unknown = null;
     try {
-      const snap = await getDoc(ref);
+      const snap = await withAuthRetry(uid, () => getDoc(ref));
       if (!snap.exists()) {
+        const claimVerified = await getTokenEmailVerifiedClaim(uid, false);
         const payload = extractProfilePayload(state, uid, email, photoURL);
-        await setDoc(ref, {
-          ...payload,
-          membershipTier: 'free',
-          isBlocked: false,
-          accountStatus: 'active',
-          role: 'student',
-          emailVerified: true,
-          loginCount: 1,
-          lastEventType: 'login',
-          lastLoginAt: serverTimestamp(),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        return;
+        try {
+          await withAuthRetry(uid, () =>
+            setDoc(ref, {
+              ...payload,
+              membershipTier: 'free',
+              isBlocked: false,
+              accountStatus: 'active',
+              role: 'student',
+              emailVerified: claimVerified,
+              loginCount: 1,
+              lastEventType: 'login',
+              lastLoginAt: serverTimestamp(),
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            })
+          );
+          return;
+        } catch (createErr) {
+          fallbackErr = createErr;
+        }
       }
     } catch {
       // Fall through to report original error context
     }
-    handleFirestoreError(err, OperationType.UPDATE, path);
+    const diag = await collectAuthDiag(uid, false).catch(() => undefined);
+    if (fallbackErr) {
+      handleFirestoreErrorWithDiag(fallbackErr, OperationType.CREATE, path, diag);
+    }
+    handleFirestoreErrorWithDiag(err, OperationType.UPDATE, path, diag);
   }
 }
 
@@ -814,14 +1158,16 @@ export async function saveQuizHistoryEntry(
   const entryId = `qh_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const path = `users/${uid}/quizHistory/${entryId}`;
   try {
-    await setDoc(doc(db, 'users', uid, 'quizHistory', entryId), {
-      uid,
-      date: item.date.slice(0, 20),
-      topic: item.topic.slice(0, 120) || 'Quiz',
-      score: Math.max(0, Math.min(500, Math.round(item.score))),
-      total: Math.max(1, Math.min(500, Math.round(item.total))),
-      createdAt: serverTimestamp(),
-    });
+    await withAuthRetry(uid, () =>
+      setDoc(doc(db, 'users', uid, 'quizHistory', entryId), {
+        uid,
+        date: item.date.slice(0, 20),
+        topic: item.topic.slice(0, 120) || 'Quiz',
+        score: Math.max(0, Math.min(500, Math.round(item.score))),
+        total: Math.max(1, Math.min(500, Math.round(item.total))),
+        createdAt: serverTimestamp(),
+      })
+    );
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
   }
@@ -836,31 +1182,33 @@ export async function saveQuestionFeedbackEntry(
   const ref = doc(db, 'users', uid, 'questionFeedback', feedbackId);
 
   try {
-    const existingSnap = await getDoc(ref);
-    const cleanNote = item.note ? item.note.trim().slice(0, 500) : '';
+    await withAuthRetry(uid, async () => {
+      const existingSnap = await getDoc(ref);
+      const cleanNote = item.note ? item.note.trim().slice(0, 500) : '';
 
-    if (existingSnap.exists()) {
-      const updatePayload: Record<string, unknown> = {
-        rating: item.rating,
-        date: item.date.slice(0, 20),
-        updatedAt: serverTimestamp(),
-      };
-      if (cleanNote) updatePayload.note = cleanNote;
-      await updateDoc(ref, updatePayload);
-    } else {
-      const createPayload: Record<string, unknown> = {
-        uid,
-        date: item.date.slice(0, 20),
-        quizTitle: item.quizTitle.slice(0, 140) || 'Quiz',
-        prompt: item.prompt.slice(0, 400) || 'Question',
-        rating: item.rating,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      if (item.topic) createPayload.topic = item.topic.slice(0, 140);
-      if (cleanNote) createPayload.note = cleanNote;
-      await setDoc(ref, createPayload);
-    }
+      if (existingSnap.exists()) {
+        const updatePayload: Record<string, unknown> = {
+          rating: item.rating,
+          date: item.date.slice(0, 20),
+          updatedAt: serverTimestamp(),
+        };
+        if (cleanNote) updatePayload.note = cleanNote;
+        await updateDoc(ref, updatePayload);
+      } else {
+        const createPayload: Record<string, unknown> = {
+          uid,
+          date: item.date.slice(0, 20),
+          quizTitle: item.quizTitle.slice(0, 140) || 'Quiz',
+          prompt: item.prompt.slice(0, 400) || 'Question',
+          rating: item.rating,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (item.topic) createPayload.topic = item.topic.slice(0, 140);
+        if (cleanNote) createPayload.note = cleanNote;
+        await setDoc(ref, createPayload);
+      }
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
@@ -871,30 +1219,32 @@ export async function saveSrsWordEntry(
   wordId: string,
   entry: SrsEntry
 ): Promise<void> {
-  const safeWordId = wordId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+  const safeWordId = wordId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'word_item';
   const path = `users/${uid}/srs/${safeWordId}`;
   const ref = doc(db, 'users', uid, 'srs', safeWordId);
 
   try {
-    const existingSnap = await getDoc(ref);
-    const mutable = {
-      interval: Math.max(0, Math.min(3650, Math.round(entry.interval))),
-      repetitions: Math.max(0, Math.min(10000, Math.round(entry.repetitions))),
-      easeFactor: Math.max(1.0, Math.min(4.0, Number(entry.easeFactor.toFixed(2)))),
-      nextReviewAt: Math.max(0, Math.round(entry.nextReviewAt)),
-      lastRating: entry.lastRating,
-      updatedAt: serverTimestamp(),
-    };
+    await withAuthRetry(uid, async () => {
+      const existingSnap = await getDoc(ref);
+      const mutable = {
+        interval: Math.max(0, Math.min(3650, Math.round(entry.interval))),
+        repetitions: Math.max(0, Math.min(10000, Math.round(entry.repetitions))),
+        easeFactor: Math.max(1.0, Math.min(4.0, Number(entry.easeFactor.toFixed(2)))),
+        nextReviewAt: Math.max(0, Math.round(entry.nextReviewAt)),
+        lastRating: entry.lastRating,
+        updatedAt: serverTimestamp(),
+      };
 
-    if (existingSnap.exists()) {
-      await updateDoc(ref, mutable);
-    } else {
-      await setDoc(ref, {
-        uid,
-        wordId: safeWordId,
-        ...mutable,
-      });
-    }
+      if (existingSnap.exists()) {
+        await updateDoc(ref, mutable);
+      } else {
+        await setDoc(ref, {
+          uid,
+          wordId: safeWordId,
+          ...mutable,
+        });
+      }
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
@@ -902,6 +1252,11 @@ export async function saveSrsWordEntry(
 
 function tsToMs(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) return val;
+  if (typeof val === 'string' && val.trim()) {
+    const parsed = Date.parse(val);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
   if (typeof val === 'object' && val !== null && 'seconds' in val) {
     return Number((val as { seconds: number }).seconds || 0) * 1000;
   }
@@ -981,9 +1336,19 @@ function mapAdminUserSummary(id: string, data: Record<string, unknown>): AdminUs
 
 export async function fetchAllAdminUsers(): Promise<AdminUserSummary[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'users'), limit(1000)));
+    if (typeof auth.authStateReady === 'function') {
+      await auth.authStateReady().catch(() => undefined);
+    }
+    const uid = auth.currentUser?.uid || '';
+    const snap = uid
+      ? await withAuthRetry(uid, () => getDocs(query(collection(db, 'users'), limit(1000))))
+      : await getDocs(query(collection(db, 'users'), limit(1000)));
     const rows = snap.docs.map((d) => mapAdminUserSummary(d.id, d.data()));
-    rows.sort((a, b) => (b.createdAtMs || b.lastLoginAtMs) - (a.createdAtMs || a.lastLoginAtMs));
+    rows.sort(
+      (a, b) =>
+        (b.createdAtMs || b.updatedAtMs || b.lastLoginAtMs) -
+        (a.createdAtMs || a.updatedAtMs || a.lastLoginAtMs)
+    );
     return rows;
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'users');
@@ -998,7 +1363,11 @@ export function subscribeAdminUsers(
     query(collection(db, 'users'), limit(1000)),
     (snap) => {
       const rows = snap.docs.map((d) => mapAdminUserSummary(d.id, d.data()));
-      rows.sort((a, b) => (b.createdAtMs || b.lastLoginAtMs) - (a.createdAtMs || a.lastLoginAtMs));
+      rows.sort(
+        (a, b) =>
+          (b.createdAtMs || b.updatedAtMs || b.lastLoginAtMs) -
+          (a.createdAtMs || a.updatedAtMs || a.lastLoginAtMs)
+      );
       onUsers(rows);
     },
     (err) => {
@@ -1026,7 +1395,9 @@ function mapAuthLog(id: string, data: Record<string, unknown>): AuthLogEntry {
 
 export async function fetchAllAuthLogs(): Promise<AuthLogEntry[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'authLogs'), limit(500)));
+    const snap = await withCurrentAuthRetry(() =>
+      getDocs(query(collection(db, 'authLogs'), limit(500)))
+    );
     const logs = snap.docs.map((d) => mapAuthLog(d.id, d.data()));
     logs.sort((a, b) => b.createdAtMs - a.createdAtMs);
     return logs;
@@ -1058,18 +1429,20 @@ export async function fetchUserDetailForAdmin(targetUid: string): Promise<{
   feedback: QuestionFeedbackItem[];
 }> {
   try {
-    const [quizSnap, feedbackSnap] = await Promise.all([
-      getDocs(
-        query(collection(db, `users/${targetUid}/quizHistory`), where('uid', '==', targetUid), limit(100))
-      ),
-      getDocs(
-        query(
-          collection(db, `users/${targetUid}/questionFeedback`),
-          where('uid', '==', targetUid),
-          limit(100)
-        )
-      ),
-    ]);
+    const [quizSnap, feedbackSnap] = await withCurrentAuthRetry(() =>
+      Promise.all([
+        getDocs(
+          query(collection(db, `users/${targetUid}/quizHistory`), where('uid', '==', targetUid), limit(100))
+        ),
+        getDocs(
+          query(
+            collection(db, `users/${targetUid}/questionFeedback`),
+            where('uid', '==', targetUid),
+            limit(100)
+          )
+        ),
+      ])
+    );
 
     const quizzes: QuizHistoryItem[] = quizSnap.docs.map((d) => {
       const data = d.data();
@@ -1105,7 +1478,7 @@ export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
   bankCardOrIban: '',
   bankName: 'Kaspi Gold',
   instructions:
-    'Send your exact membership or certificate amount in tenge (₸) via Kaspi Gold to +77071318456 (Danish Sadiq) with your order reference in the transfer note, then submit confirmation below.',
+    'Send your exact membership or certificate amount in tenge (₸) via Kaspi Gold to +77071318456 with your order reference in the transfer note, then submit confirmation below.',
   supportEmail: QAZAQSHA_CONTACT.email,
   instagramHandle: QAZAQSHA_CONTACT.instagram,
 };
@@ -1113,7 +1486,7 @@ export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
 export async function fetchPaymentSettings(): Promise<PaymentSettings> {
   const path = 'settings/payment';
   try {
-    const snap = await getDoc(doc(db, 'settings', 'payment'));
+    const snap = await withCurrentAuthRetry(() => getDoc(doc(db, 'settings', 'payment')));
     if (!snap.exists()) return DEFAULT_PAYMENT_SETTINGS;
     const d = snap.data();
     const savedKaspi = String(d.kaspiPhoneOrLink || '').trim().slice(0, 160);
@@ -1135,16 +1508,18 @@ export async function fetchPaymentSettings(): Promise<PaymentSettings> {
 export async function savePaymentSettings(settings: PaymentSettings): Promise<void> {
   const path = 'settings/payment';
   try {
-    await setDoc(doc(db, 'settings', 'payment'), {
-      recipientName: (settings.recipientName || 'Danish Sadiq').trim().slice(0, 80) || 'Danish Sadiq',
-      kaspiPhoneOrLink: (settings.kaspiPhoneOrLink || '').trim().slice(0, 160),
-      bankCardOrIban: (settings.bankCardOrIban || '').trim().slice(0, 160),
-      bankName: (settings.bankName || '').trim().slice(0, 80),
-      instructions: (settings.instructions || '').trim().slice(0, 500),
-      supportEmail: (settings.supportEmail || QAZAQSHA_CONTACT.email).trim().slice(0, 120),
-      instagramHandle: (settings.instagramHandle || QAZAQSHA_CONTACT.instagram).trim().slice(0, 60),
-      updatedAt: serverTimestamp(),
-    });
+    await withCurrentAuthRetry(() =>
+      setDoc(doc(db, 'settings', 'payment'), {
+        recipientName: (settings.recipientName || 'Dar Danish Sadiq').trim().slice(0, 80) || 'Dar Danish Sadiq',
+        kaspiPhoneOrLink: (settings.kaspiPhoneOrLink || '').trim().slice(0, 160),
+        bankCardOrIban: (settings.bankCardOrIban || '').trim().slice(0, 160),
+        bankName: (settings.bankName || '').trim().slice(0, 80),
+        instructions: (settings.instructions || '').trim().slice(0, 500),
+        supportEmail: (settings.supportEmail || QAZAQSHA_CONTACT.email).trim().slice(0, 120),
+        instagramHandle: (settings.instagramHandle || QAZAQSHA_CONTACT.instagram).trim().slice(0, 60),
+        updatedAt: serverTimestamp(),
+      })
+    );
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
@@ -1183,8 +1558,8 @@ function mapPaymentRequest(id: string, data: Record<string, unknown>): PaymentRe
 export async function fetchUserPaymentRequests(uid: string): Promise<PaymentRequest[]> {
   const path = 'paymentRequests';
   try {
-    const snap = await getDocs(
-      query(collection(db, path), where('uid', '==', uid), limit(50))
+    const snap = await withAuthRetry(uid, () =>
+      getDocs(query(collection(db, path), where('uid', '==', uid), limit(50)))
     );
     const list = snap.docs.map((d) => mapPaymentRequest(d.id, d.data()));
     list.sort((a, b) => b.createdAtMs - a.createdAtMs);
@@ -1230,7 +1605,7 @@ export async function submitPaymentRequest(params: {
   };
 
   try {
-    await setDoc(doc(db, 'paymentRequests', reqId), payload);
+    await withAuthRetry(params.uid, () => setDoc(doc(db, 'paymentRequests', reqId), payload));
     return {
       id: reqId,
       uid: params.uid,
@@ -1253,10 +1628,96 @@ export async function submitPaymentRequest(params: {
   }
 }
 
+export async function redeemReferralCode(params: {
+  uid: string;
+  email: string;
+  learnerName: string;
+  code: string;
+  itemType: PaymentItemType;
+  level: LevelCode;
+  currentTier: MembershipTier;
+  currentUnlockedLevels: LevelCode[];
+  currentUnlockedCertificates: LevelCode[];
+}): Promise<{
+  code: string;
+  membershipTier: MembershipTier;
+  unlockedLevels: LevelCode[];
+  unlockedCertificates: LevelCode[];
+}> {
+  const cleanCode = normalizeReferralCode(params.code);
+  if (!isValidReferralCode(cleanCode)) {
+    throw new Error('Invalid referral code. Please check the spelling and try again.');
+  }
+  const canonicalCode = ACTIVE_REFERRAL_CODE;
+
+  const tierRank: Record<MembershipTier, number> = { free: 0, go: 1, plus: 2, pro: 3 };
+  let nextTier: MembershipTier = params.currentTier;
+  let nextLevels = new Set<LevelCode>(params.currentUnlockedLevels || []);
+  let nextCerts = new Set<LevelCode>(params.currentUnlockedCertificates || []);
+
+  if (params.itemType === 'pro') {
+    nextTier = 'pro';
+    LEVELS.forEach((l) => {
+      nextLevels.add(l);
+      nextCerts.add(l);
+    });
+  } else if (params.itemType === 'plus') {
+    if (tierRank[nextTier] < tierRank.plus) nextTier = 'plus';
+    LEVELS.forEach((l) => {
+      nextLevels.add(l);
+      nextCerts.add(l);
+    });
+  } else if (params.itemType === 'level') {
+    if (tierRank[nextTier] < tierRank.go) nextTier = 'go';
+    nextLevels.add(params.level);
+  } else if (params.itemType === 'certificate') {
+    nextCerts.add(params.level);
+  }
+
+  const unlockedLevels = Array.from(nextLevels).slice(0, 5);
+  const unlockedCertificates = Array.from(nextCerts).slice(0, 5);
+
+  const redId = `ref_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const userRef = doc(db, 'users', params.uid);
+  const redRef = doc(db, 'referralRedemptions', redId);
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(userRef, {
+      membershipTier: nextTier,
+      unlockedLevels,
+      unlockedCertificates,
+      referralCode: canonicalCode,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(redRef, {
+      uid: params.uid,
+      email: params.email.trim().toLowerCase().slice(0, 160),
+      learnerName: (params.learnerName || 'Learner').trim().slice(0, 60) || 'Learner',
+      code: canonicalCode,
+      itemType: params.itemType,
+      level: params.level,
+      grantedTier: nextTier,
+      createdAt: serverTimestamp(),
+    });
+    await withAuthRetry(params.uid, () => batch.commit());
+    return {
+      code: canonicalCode,
+      membershipTier: nextTier,
+      unlockedLevels,
+      unlockedCertificates,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `users/${params.uid}`);
+  }
+}
+
 export async function fetchAllPaymentRequestsAdmin(): Promise<PaymentRequest[]> {
   const path = 'paymentRequests';
   try {
-    const snap = await getDocs(query(collection(db, path), limit(250)));
+    const snap = await withCurrentAuthRetry(() =>
+      getDocs(query(collection(db, path), limit(250)))
+    );
     const list = snap.docs.map((d) => mapPaymentRequest(d.id, d.data()));
     list.sort((a, b) => b.createdAtMs - a.createdAtMs);
     return list;
@@ -1455,6 +1916,7 @@ export async function updateUserAccessAdmin(
     unlockedCertificates: LevelCode[];
     isBlocked: boolean;
     blockedReason?: string;
+    emailVerified?: boolean;
   },
   fallbackMeta?: {
     email?: string;
@@ -1465,7 +1927,7 @@ export async function updateUserAccessAdmin(
   const path = `users/${targetUid}`;
   const userRef = doc(db, 'users', targetUid);
   const blocked = Boolean(patch.isBlocked);
-  const accessPatch = {
+  const accessPatch: Record<string, unknown> = {
     membershipTier: sanitizeTier(patch.membershipTier),
     unlockedLevels: sanitizeLevelList(patch.unlockedLevels),
     unlockedCertificates: sanitizeLevelList(patch.unlockedCertificates),
@@ -1474,30 +1936,35 @@ export async function updateUserAccessAdmin(
     blockedReason: (patch.blockedReason || '').trim().slice(0, 300),
     updatedAt: serverTimestamp(),
   };
+  if (typeof patch.emailVerified === 'boolean') {
+    accessPatch.emailVerified = patch.emailVerified;
+  }
   try {
-    const userSnap = await getDoc(userRef);
-    if (userSnap.exists()) {
-      await updateDoc(userRef, accessPatch);
-    } else if (fallbackMeta?.email) {
-      const basePayload = extractProfilePayload(
-        {
-          ...DEFAULT_USER_STATE,
-          learnerName: fallbackMeta.learnerName || 'Learner',
-          phoneNumber: fallbackMeta.phoneNumber || '',
-        },
-        targetUid,
-        fallbackMeta.email
-      );
-      await setDoc(userRef, {
-        ...basePayload,
-        ...accessPatch,
-        role: 'student',
-        emailVerified: true,
-        createdAt: serverTimestamp(),
-      });
-    } else {
-      throw new Error('User profile document does not exist yet.');
-    }
+    await withCurrentAuthRetry(async () => {
+      const userSnap = await getDoc(userRef);
+      if (userSnap.exists()) {
+        await updateDoc(userRef, accessPatch);
+      } else if (fallbackMeta?.email) {
+        const basePayload = extractProfilePayload(
+          {
+            ...DEFAULT_USER_STATE,
+            learnerName: fallbackMeta.learnerName || 'Learner',
+            phoneNumber: fallbackMeta.phoneNumber || '',
+          },
+          targetUid,
+          fallbackMeta.email
+        );
+        await setDoc(userRef, {
+          ...basePayload,
+          ...accessPatch,
+          role: 'student',
+          emailVerified: true,
+          createdAt: serverTimestamp(),
+        });
+      } else {
+        throw new Error('User profile document does not exist yet.');
+      }
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -1536,29 +2003,31 @@ export async function issueCertificateRecord(params: {
   const cleanDate = (params.issuedDateLabel || '').trim().slice(0, 40) || getTodayISO();
 
   try {
-    const existingSnap = await getDoc(ref);
-    if (existingSnap.exists()) {
-      await updateDoc(ref, {
-        learnerName: cleanName,
-        examScore: safeScore,
-        wordsMastered: cleanWords,
-        issuedDateLabel: cleanDate,
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      await setDoc(ref, {
-        certId,
-        uid: params.uid,
-        learnerName: cleanName,
-        level: params.level,
-        examScore: safeScore,
-        wordsMastered: cleanWords,
-        issuedDateLabel: cleanDate,
-        revoked: false,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
+    await withAuthRetry(params.uid, async () => {
+      const existingSnap = await getDoc(ref);
+      if (existingSnap.exists()) {
+        await updateDoc(ref, {
+          learnerName: cleanName,
+          examScore: safeScore,
+          wordsMastered: cleanWords,
+          issuedDateLabel: cleanDate,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          certId,
+          uid: params.uid,
+          learnerName: cleanName,
+          level: params.level,
+          examScore: safeScore,
+          wordsMastered: cleanWords,
+          issuedDateLabel: cleanDate,
+          revoked: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
     return {
       certId,
       uid: params.uid,
@@ -1581,7 +2050,7 @@ export async function fetchCertificateById(certId: string): Promise<CertificateR
   if (cleanId.length < 6) return null;
   const path = `certificates/${cleanId}`;
   try {
-    const snap = await getDoc(doc(db, 'certificates', cleanId));
+    const snap = await withTransientRetry(() => getDoc(doc(db, 'certificates', cleanId)));
     if (!snap.exists()) return null;
     return mapCertificateDoc(snap.id, snap.data());
   } catch (err) {
@@ -1592,8 +2061,8 @@ export async function fetchCertificateById(certId: string): Promise<CertificateR
 export async function fetchUserCertificates(uid: string): Promise<CertificateRecord[]> {
   const path = 'certificates';
   try {
-    const snap = await getDocs(
-      query(collection(db, path), where('uid', '==', uid), limit(10))
+    const snap = await withAuthRetry(uid, () =>
+      getDocs(query(collection(db, path), where('uid', '==', uid), limit(10)))
     );
     const list = snap.docs.map((d) => mapCertificateDoc(d.id, d.data()));
     list.sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
@@ -1606,10 +2075,12 @@ export async function fetchUserCertificates(uid: string): Promise<CertificateRec
 export async function setCertificateRevokedAdmin(certId: string, revoked: boolean): Promise<void> {
   const path = `certificates/${certId}`;
   try {
-    await updateDoc(doc(db, 'certificates', certId), {
-      revoked: Boolean(revoked),
-      updatedAt: serverTimestamp(),
-    });
+    await withCurrentAuthRetry(() =>
+      updateDoc(doc(db, 'certificates', certId), {
+        revoked: Boolean(revoked),
+        updatedAt: serverTimestamp(),
+      })
+    );
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -1711,39 +2182,145 @@ async function ensureInitialSignupSupportThread(
     const welcomeText =
       `Welcome to Qazaqsha, ${cleanName}! Signed up with ${cleanEmail}. Use this chat anytime to ask questions or get course & payment updates from our admin.`;
 
-    const batch = writeBatch(db);
-    batch.set(threadRef, {
-      uid,
-      email: cleanEmail,
-      ...(cleanPhone ? { phoneNumber: cleanPhone } : {}),
-      learnerName: cleanName,
-      signupNotice,
-      lastMessageText: welcomeText,
-      lastSenderRole: 'system',
-      unreadByAdmin: true,
-      unreadByUser: false,
-      messageCount: 1,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    batch.set(doc(db, 'supportThreads', uid, 'messages', 'msg_signup'), {
-      uid,
-      senderUid: auth.currentUser?.uid || uid,
-      senderRole: 'system',
-      senderName: 'Qazaqsha Signup Update',
-      text: `${signupNotice} · Registered and ready to chat.`,
-      createdAt: serverTimestamp(),
-    });
-    await batch.commit();
+    const commitBatch = async () => {
+      const batch = writeBatch(db);
+      batch.set(threadRef, {
+        uid,
+        email: cleanEmail,
+        ...(cleanPhone ? { phoneNumber: cleanPhone } : {}),
+        learnerName: cleanName,
+        signupNotice,
+        lastMessageText: welcomeText,
+        lastSenderRole: 'system',
+        unreadByAdmin: true,
+        unreadByUser: false,
+        messageCount: 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'supportThreads', uid, 'messages', 'msg_signup'), {
+        uid,
+        senderUid: auth.currentUser?.uid || uid,
+        senderRole: 'system',
+        senderName: 'Qazaqsha Signup Update',
+        text: `${signupNotice} · Registered and ready to chat.`,
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+    };
+
+    try {
+      await commitBatch();
+    } catch (commitErr) {
+      const code =
+        typeof commitErr === 'object' && commitErr !== null && 'code' in commitErr
+          ? String((commitErr as { code?: unknown }).code || '')
+          : '';
+      if (code === 'permission-denied' && auth.currentUser && auth.currentUser.uid === uid) {
+        await auth.currentUser.getIdToken(true).catch(() => undefined);
+        await commitBatch();
+      } else {
+        throw commitErr;
+      }
+    }
   } catch (err) {
     console.warn('Initial support thread creation skipped:', `supportThreads/${uid}`, err);
+  }
+}
+
+export async function ensureVerifiedJoinNotification(
+  uid: string,
+  email: string,
+  learnerName: string,
+  phoneNumber?: string
+): Promise<void> {
+  const cleanEmail = email.trim().toLowerCase().slice(0, 160);
+  if (!uid || !cleanEmail || isAdminEmail(cleanEmail)) return;
+  const cleanName = (learnerName || 'Learner').trim().slice(0, 60) || 'Learner';
+  const cleanPhone = (phoneNumber || '').trim().slice(0, 24);
+  const claimVerified = await getTokenEmailVerifiedClaim(uid, false);
+  if (!claimVerified) return;
+
+  const threadRef = doc(db, 'supportThreads', uid);
+  const msgRef = doc(db, 'supportThreads', uid, 'messages', 'msg_verified');
+  try {
+    const existingMsg = await getDoc(msgRef);
+    if (existingMsg.exists()) return;
+
+    const existingThread = await getDoc(threadRef);
+    const verifiedNotice = `Verified learner joined: ${cleanName} (${cleanEmail})`.slice(0, 240);
+    const verifiedText =
+      `Verified learner joined Qazaqsha: ${cleanName} (${cleanEmail}) confirmed their email address and activated their account.`.slice(
+        0,
+        1500
+      );
+
+    const commit = async () => {
+      const batch = writeBatch(db);
+      if (existingThread.exists()) {
+        const data = existingThread.data();
+        const currentCount =
+          typeof data.messageCount === 'number' && Number.isFinite(data.messageCount)
+            ? Math.max(0, Math.round(data.messageCount))
+            : 1;
+        batch.update(threadRef, {
+          learnerName: cleanName,
+          ...(cleanPhone ? { phoneNumber: cleanPhone } : {}),
+          signupNotice: verifiedNotice,
+          lastMessageText: verifiedText,
+          lastSenderRole: 'system',
+          unreadByAdmin: true,
+          messageCount: Math.min(100000, currentCount + 1),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(threadRef, {
+          uid,
+          email: cleanEmail,
+          ...(cleanPhone ? { phoneNumber: cleanPhone } : {}),
+          learnerName: cleanName,
+          signupNotice: verifiedNotice,
+          lastMessageText: verifiedText,
+          lastSenderRole: 'system',
+          unreadByAdmin: true,
+          unreadByUser: false,
+          messageCount: 1,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      batch.set(msgRef, {
+        uid,
+        senderUid: auth.currentUser?.uid || uid,
+        senderRole: 'system',
+        senderName: 'Qazaqsha Team',
+        text: verifiedText,
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+    };
+
+    try {
+      await commit();
+    } catch (err) {
+      if (getFirestoreErrorCode(err) === 'permission-denied' && auth.currentUser?.uid === uid) {
+        await auth.currentUser.getIdToken(true).catch(() => undefined);
+        await commit();
+      } else {
+        throw err;
+      }
+    }
+  } catch (err) {
+    console.warn('Verified join notification skipped:', `supportThreads/${uid}/messages/msg_verified`, err);
   }
 }
 
 export async function fetchAllSupportThreadsAdmin(): Promise<SupportThread[]> {
   const path = 'supportThreads';
   try {
-    const snap = await getDocs(query(collection(db, path), limit(500)));
+    const snap = await withCurrentAuthRetry(() =>
+      getDocs(query(collection(db, path), limit(500)))
+    );
     const list = snap.docs.map((d) => mapSupportThread(d.id, d.data()));
     list.sort((a, b) => (b.updatedAtMs || b.createdAtMs) - (a.updatedAtMs || a.createdAtMs));
     return list;
@@ -1755,7 +2332,7 @@ export async function fetchAllSupportThreadsAdmin(): Promise<SupportThread[]> {
 export async function fetchSupportThreadForUser(uid: string): Promise<SupportThread | null> {
   const path = `supportThreads/${uid}`;
   try {
-    const snap = await getDoc(doc(db, 'supportThreads', uid));
+    const snap = await withAuthRetry(uid, () => getDoc(doc(db, 'supportThreads', uid)));
     if (!snap.exists()) return null;
     return mapSupportThread(snap.id, snap.data());
   } catch (err) {
@@ -1832,48 +2409,50 @@ export async function sendSupportMessage(params: {
   const msgRef = doc(db, 'supportThreads', targetUid, 'messages', msgId);
 
   try {
-    const existingSnap = await getDoc(threadRef);
-    const batch = writeBatch(db);
+    await withCurrentAuthRetry(async () => {
+      const existingSnap = await getDoc(threadRef);
+      const batch = writeBatch(db);
 
-    if (!existingSnap.exists()) {
-      batch.set(threadRef, {
+      if (!existingSnap.exists()) {
+        batch.set(threadRef, {
+          uid: targetUid,
+          email: cleanEmail,
+          ...(cleanPhone ? { phoneNumber: cleanPhone } : {}),
+          learnerName: cleanTargetName,
+          signupNotice: `Learner account: ${cleanTargetName} (${cleanEmail})`.slice(0, 240),
+          lastMessageText: cleanText,
+          lastSenderRole: params.senderRole,
+          unreadByAdmin: params.senderRole === 'learner',
+          unreadByUser: params.senderRole === 'admin',
+          messageCount: 1,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        const prevCount = Number(existingSnap.data().messageCount || 0);
+        batch.update(threadRef, {
+          learnerName: cleanTargetName,
+          ...(cleanPhone ? { phoneNumber: cleanPhone } : {}),
+          lastMessageText: cleanText,
+          lastSenderRole: params.senderRole,
+          unreadByAdmin: params.senderRole === 'learner',
+          unreadByUser: params.senderRole === 'admin',
+          messageCount: Math.max(1, Math.min(100000, prevCount + 1)),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      batch.set(msgRef, {
         uid: targetUid,
-        email: cleanEmail,
-        ...(cleanPhone ? { phoneNumber: cleanPhone } : {}),
-        learnerName: cleanTargetName,
-        signupNotice: `Learner account: ${cleanTargetName} (${cleanEmail})`.slice(0, 240),
-        lastMessageText: cleanText,
-        lastSenderRole: params.senderRole,
-        unreadByAdmin: params.senderRole === 'learner',
-        unreadByUser: params.senderRole === 'admin',
-        messageCount: 1,
+        senderUid: params.senderUid,
+        senderRole: params.senderRole,
+        senderName: cleanSenderName,
+        text: cleanText,
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
       });
-    } else {
-      const prevCount = Number(existingSnap.data().messageCount || 0);
-      batch.update(threadRef, {
-        learnerName: cleanTargetName,
-        ...(cleanPhone ? { phoneNumber: cleanPhone } : {}),
-        lastMessageText: cleanText,
-        lastSenderRole: params.senderRole,
-        unreadByAdmin: params.senderRole === 'learner',
-        unreadByUser: params.senderRole === 'admin',
-        messageCount: Math.max(1, Math.min(100000, prevCount + 1)),
-        updatedAt: serverTimestamp(),
-      });
-    }
 
-    batch.set(msgRef, {
-      uid: targetUid,
-      senderUid: params.senderUid,
-      senderRole: params.senderRole,
-      senderName: cleanSenderName,
-      text: cleanText,
-      createdAt: serverTimestamp(),
+      await batch.commit();
     });
-
-    await batch.commit();
 
     return {
       id: msgId,
@@ -1896,20 +2475,22 @@ export async function markSupportThreadRead(
   const path = `supportThreads/${targetUid}`;
   const threadRef = doc(db, 'supportThreads', targetUid);
   try {
-    const snap = await getDoc(threadRef);
-    if (!snap.exists()) return;
-    const data = snap.data();
-    if (readerRole === 'admin' && data.unreadByAdmin === true) {
-      await updateDoc(threadRef, {
-        unreadByAdmin: false,
-        updatedAt: serverTimestamp(),
-      });
-    } else if (readerRole === 'learner' && data.unreadByUser === true) {
-      await updateDoc(threadRef, {
-        unreadByUser: false,
-        updatedAt: serverTimestamp(),
-      });
-    }
+    await withCurrentAuthRetry(async () => {
+      const snap = await getDoc(threadRef);
+      if (!snap.exists()) return;
+      const data = snap.data();
+      if (readerRole === 'admin' && data.unreadByAdmin === true) {
+        await updateDoc(threadRef, {
+          unreadByAdmin: false,
+          updatedAt: serverTimestamp(),
+        });
+      } else if (readerRole === 'learner' && data.unreadByUser === true) {
+        await updateDoc(threadRef, {
+          unreadByUser: false,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
   } catch (err) {
     console.warn('Mark thread read skipped:', path, err);
   }
@@ -2136,56 +2717,85 @@ export async function reconcileUserCandidatesAdmin(
       continue;
     }
     const userRef = doc(db, 'users', uid);
+    let currentOp: OperationType = OperationType.GET;
     try {
-      const existingSnap = await getDoc(userRef);
-      if (existingSnap.exists()) {
-        const existingData = existingSnap.data();
-        if (c.emailVerified && existingData.emailVerified !== true) {
-          await updateDoc(userRef, {
-            emailVerified: true,
+      await withCurrentAuthRetry(async () => {
+        currentOp = OperationType.GET;
+        const existingSnap = await getDoc(userRef);
+        if (existingSnap.exists()) {
+          const existingData = existingSnap.data();
+          if (c.emailVerified && existingData.emailVerified !== true) {
+            currentOp = OperationType.UPDATE;
+            await updateDoc(userRef, {
+              emailVerified: true,
+              updatedAt: serverTimestamp(),
+            });
+            summary.updated += 1;
+          } else {
+            summary.alreadySynced += 1;
+          }
+          return;
+        }
+
+        const safeName =
+          (c.learnerName || '').trim().slice(0, 60) ||
+          (email.split('@')[0] || 'Learner').slice(0, 60) ||
+          'Learner';
+        const basePayload = extractProfilePayload(
+          {
+            ...DEFAULT_USER_STATE,
+            learnerName: safeName,
+            phoneNumber: c.phoneNumber || '',
+          },
+          uid,
+          email,
+          c.photoURL
+        );
+
+        currentOp = OperationType.CREATE;
+        try {
+          await setDoc(userRef, {
+            ...basePayload,
+            membershipTier: 'free',
+            isBlocked: false,
+            accountStatus: 'active',
+            role: 'student',
+            emailVerified: Boolean(c.emailVerified),
+            loginCount: 1,
+            lastEventType: 'signup',
+            lastLoginAt: serverTimestamp(),
+            createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          summary.updated += 1;
-        } else {
-          summary.alreadySynced += 1;
+        } catch (createErr) {
+          if (getFirestoreErrorCode(createErr) === 'permission-denied') {
+            const recheck = await getDoc(userRef).catch(() => null);
+            if (recheck && recheck.exists()) {
+              if (c.emailVerified && recheck.data().emailVerified !== true) {
+                currentOp = OperationType.UPDATE;
+                await updateDoc(userRef, {
+                  emailVerified: true,
+                  updatedAt: serverTimestamp(),
+                });
+                summary.updated += 1;
+              } else {
+                summary.alreadySynced += 1;
+              }
+              return;
+            }
+          }
+          throw createErr;
         }
-        continue;
-      }
 
-      const safeName =
-        (c.learnerName || '').trim().slice(0, 60) ||
-        (email.split('@')[0] || 'Learner').slice(0, 60) ||
-        'Learner';
-      const basePayload = extractProfilePayload(
-        {
-          ...DEFAULT_USER_STATE,
-          learnerName: safeName,
-          phoneNumber: c.phoneNumber || '',
-        },
-        uid,
-        email,
-        c.photoURL
-      );
-
-      await setDoc(userRef, {
-        ...basePayload,
-        membershipTier: 'free',
-        isBlocked: false,
-        accountStatus: 'active',
-        role: 'student',
-        emailVerified: Boolean(c.emailVerified),
-        loginCount: 1,
-        lastEventType: 'signup',
-        lastLoginAt: serverTimestamp(),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        await ensureInitialSignupSupportThread(uid, email, safeName, c.phoneNumber);
+        summary.created += 1;
+        summary.createdEmails.push(email);
       });
-
-      await ensureInitialSignupSupportThread(uid, email, safeName, c.phoneNumber);
-      summary.created += 1;
-      summary.createdEmails.push(email);
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+      const diag = auth.currentUser
+        ? await collectAuthDiag(auth.currentUser.uid, false).catch(() => undefined)
+        : undefined;
+      handleFirestoreErrorWithDiag(err, currentOp, `users/${uid}`, diag);
     }
   }
 

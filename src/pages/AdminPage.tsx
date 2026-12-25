@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ShieldCheck,
   Users,
@@ -30,10 +30,21 @@ import {
   Wrench,
   Upload,
   Check,
+  Calendar,
+  Presentation,
+  MailCheck,
 } from 'lucide-react';
-import { isAdminEmail } from '../firebase';
+import { auth, isAdminEmail } from '../firebase';
 import { COURSE_LEVELS } from '../data/courses';
 import { QazaqshaLogo } from '../components/QazaqshaLogo';
+import { InstagramGlyph } from '../components/ContactHub';
+import { AdminEmailBrandingModal } from '../components/AdminEmailBrandingModal';
+import {
+  AdminInstagramStudio,
+  type IgPostFormat,
+} from '../components/AdminInstagramStudio';
+import { AdminCulturalStudio } from '../components/AdminCulturalStudio';
+import { PitchDeckPage } from './PitchDeckPage';
 import type {
   AdminUserSummary,
   AuthLogEntry,
@@ -104,16 +115,33 @@ export function AdminPage({
   initialTab,
   onOpenAuth,
   onSelfAccessUpdated,
+  onOpenPitchDeck,
 }: {
   userEmail: string;
   currentUid?: string;
-  initialTab?: 'users' | 'logs' | 'payments' | 'messages';
+  initialTab?:
+    | 'users'
+    | 'logs'
+    | 'payments'
+    | 'messages'
+    | 'instagram'
+    | 'cultural_calendar'
+    | 'presentation';
   onOpenAuth?: () => void;
   onSelfAccessUpdated?: () => void;
+  onOpenPitchDeck?: () => void;
 }) {
   const authorized = isAdminEmail(userEmail);
 
-  const [tab, setTab] = useState<'users' | 'logs' | 'payments' | 'messages'>(initialTab || 'users');
+  const [tab, setTab] = useState<
+    | 'users'
+    | 'logs'
+    | 'payments'
+    | 'messages'
+    | 'instagram'
+    | 'cultural_calendar'
+    | 'presentation'
+  >(initialTab || 'users');
   useEffect(() => {
     if (initialTab) setTab(initialTab);
   }, [initialTab]);
@@ -134,6 +162,8 @@ export function AdminPage({
   const [upgradeNotice, setUpgradeNotice] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [listenerRetryTick, setListenerRetryTick] = useState(0);
+  const retriedAuthRef = useRef(false);
 
   const [search, setSearch] = useState('');
   const [levelFilter, setLevelFilter] = useState<'ALL' | LevelCode>('ALL');
@@ -146,8 +176,11 @@ export function AdminPage({
 
   const [eventFilter, setEventFilter] = useState<'ALL' | 'signup' | 'login'>('ALL');
   const [chatFilter, setChatFilter] = useState<'ALL' | 'UNREAD' | 'SIGNUPS'>('ALL');
+  const [igFormatFilter, setIgFormatFilter] = useState<'ALL' | IgPostFormat>('ALL');
+  const [igStatusFilter, setIgStatusFilter] = useState<'ALL' | 'pending' | 'posted'>('ALL');
 
   const [reconcileModalOpen, setReconcileModalOpen] = useState(false);
+  const [emailBrandingOpen, setEmailBrandingOpen] = useState(false);
   const [authExportText, setAuthExportText] = useState('');
   const [reconciling, setReconciling] = useState(false);
   const [reconcileSummary, setReconcileSummary] = useState<ReconcileSummary | null>(null);
@@ -213,57 +246,94 @@ export function AdminPage({
     setError('');
     let usersResolved = false;
 
-    const handleListenerError = (err: unknown) => {
-      setLoading(false);
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to sync centralized user records. Make sure latest Firestore rules are deployed.'
-      );
+    let cancelled = false;
+    let unsubUsers = () => {};
+    let unsubLogs = () => {};
+    let unsubPayments = () => {};
+    let unsubThreads = () => {};
+
+    const handleListenerError = (label: string) => (err: unknown) => {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'permission-denied' && !retriedAuthRef.current && auth.currentUser) {
+        retriedAuthRef.current = true;
+        void (async () => {
+          await auth.currentUser?.reload().catch(() => undefined);
+          await auth.currentUser?.getIdToken(true).catch(() => undefined);
+          await new Promise((res) => setTimeout(res, 350));
+          if (!cancelled) {
+            setListenerRetryTick((t) => t + 1);
+          }
+        })();
+        return;
+      }
+      if (label === 'users') {
+        setLoading(false);
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to sync centralized user records. Make sure latest Firestore rules are deployed.'
+        );
+      } else {
+        console.warn(`${label} subscription warning:`, err);
+      }
     };
 
-    const unsubUsers = subscribeAdminUsers((userRows) => {
-      usersResolved = true;
-      setUsers(userRows);
-      setLoading(false);
-      if (userRows.length > 0) {
-        setUpgradeTargetUid((prev) => {
-          if (prev && userRows.some((u) => u.uid === prev)) return prev;
-          const selfRow = currentUid ? userRows.find((u) => u.uid === currentUid) : undefined;
-          return (selfRow || userRows[0]).uid;
-        });
+    const startListeners = async () => {
+      if (typeof auth.authStateReady === 'function') {
+        await auth.authStateReady().catch(() => undefined);
       }
-      setSelectedUser((prev) =>
-        prev ? userRows.find((u) => u.uid === prev.uid) || prev : null
+      if (cancelled) return;
+
+      unsubUsers = subscribeAdminUsers((userRows) => {
+        usersResolved = true;
+        retriedAuthRef.current = false;
+        setUsers(userRows);
+        setLoading(false);
+        if (userRows.length > 0) {
+          setUpgradeTargetUid((prev) => {
+            if (prev && userRows.some((u) => u.uid === prev)) return prev;
+            const selfRow = currentUid ? userRows.find((u) => u.uid === currentUid) : undefined;
+            return (selfRow || userRows[0]).uid;
+          });
+        }
+        setSelectedUser((prev) =>
+          prev ? userRows.find((u) => u.uid === prev.uid) || prev : null
+        );
+      }, handleListenerError('users'));
+
+      unsubLogs = subscribeAllAuthLogsAdmin(setLogs, handleListenerError('authLogs'));
+      unsubPayments = subscribeAllPaymentRequestsAdmin(
+        setPaymentRequests,
+        handleListenerError('paymentRequests')
       );
-    }, handleListenerError);
+      unsubThreads = subscribeAllSupportThreadsAdmin(
+        setThreads,
+        handleListenerError('supportThreads')
+      );
 
-    const unsubLogs = subscribeAllAuthLogsAdmin(setLogs, (err) =>
-      console.warn('Auth logs subscription warning:', err)
-    );
-    const unsubPayments = subscribeAllPaymentRequestsAdmin(setPaymentRequests, (err) =>
-      console.warn('Payment requests subscription warning:', err)
-    );
-    const unsubThreads = subscribeAllSupportThreadsAdmin(setThreads, (err) =>
-      console.warn('Support threads subscription warning:', err)
-    );
+      void fetchPaymentSettings()
+        .then(setPaymentSettings)
+        .catch((err) => console.warn('Payment settings fetch warning:', err));
+    };
 
-    void fetchPaymentSettings()
-      .then(setPaymentSettings)
-      .catch((err) => console.warn('Payment settings fetch warning:', err));
+    void startListeners();
 
     const fallbackTimer = window.setTimeout(() => {
       if (!usersResolved) setLoading(false);
     }, 6000);
 
     return () => {
+      cancelled = true;
       window.clearTimeout(fallbackTimer);
       unsubUsers();
       unsubLogs();
       unsubPayments();
       unsubThreads();
     };
-  }, [authorized, currentUid]);
+  }, [authorized, currentUid, listenerRetryTick]);
 
   const syncUpgradeDraftForUser = useCallback((u: AdminUserSummary) => {
     setUpgradeTargetUid(u.uid);
@@ -320,10 +390,16 @@ export function AdminPage({
 
     list.sort((a, b) => {
       if (sortBy === 'oldest') {
-        return (a.createdAtMs || a.lastLoginAtMs) - (b.createdAtMs || b.lastLoginAtMs);
+        return (
+          (a.createdAtMs || a.updatedAtMs || a.lastLoginAtMs) -
+          (b.createdAtMs || b.updatedAtMs || b.lastLoginAtMs)
+        );
       }
       if (sortBy === 'recentLogin') {
-        return (b.lastLoginAtMs || b.createdAtMs) - (a.lastLoginAtMs || a.createdAtMs);
+        return (
+          (b.lastLoginAtMs || b.updatedAtMs || b.createdAtMs) -
+          (a.lastLoginAtMs || a.updatedAtMs || a.createdAtMs)
+        );
       }
       if (sortBy === 'progress') {
         return (
@@ -331,7 +407,10 @@ export function AdminPage({
           b.learnedWordsCount - a.learnedWordsCount
         );
       }
-      return (b.createdAtMs || b.lastLoginAtMs) - (a.createdAtMs || a.lastLoginAtMs);
+      return (
+        (b.createdAtMs || b.updatedAtMs || b.lastLoginAtMs) -
+        (a.createdAtMs || a.updatedAtMs || a.lastLoginAtMs)
+      );
     });
     return list;
   }, [users, search, levelFilter, membershipFilter, verificationFilter, statusFilter, sortBy]);
@@ -589,7 +668,7 @@ export function AdminPage({
         targetName: activeChatEntry.user.learnerName,
         targetPhone: activeChatEntry.user.phoneNumber,
         senderUid: currentUid || activeChatEntry.user.uid,
-        senderName: 'Danish Sadiq (Admin)',
+        senderName: 'Qazaqsha Team',
         senderRole: 'admin',
         text: textToSend,
       });
@@ -726,6 +805,7 @@ export function AdminPage({
       unlockedCertificates: LevelCode[];
       isBlocked: boolean;
       blockedReason?: string;
+      emailVerified?: boolean;
     }
   ) => {
     setEntitlementSaving(true);
@@ -754,6 +834,32 @@ export function AdminPage({
       setError(err instanceof Error ? err.message : 'Could not update user access.');
     } finally {
       setEntitlementSaving(false);
+    }
+  };
+
+  const handleToggleUserVerified = async (
+    targetUser: AdminUserSummary,
+    nextVerified: boolean
+  ) => {
+    await applyAdminUserPatch(targetUser, {
+      membershipTier: targetUser.membershipTier,
+      unlockedLevels: targetUser.unlockedLevels,
+      unlockedCertificates: targetUser.unlockedCertificates,
+      isBlocked: targetUser.isBlocked,
+      blockedReason: targetUser.blockedReason,
+      emailVerified: nextVerified,
+    });
+    if (nextVerified) {
+      void sendSupportMessage({
+        targetUid: targetUser.uid,
+        targetEmail: targetUser.email,
+        targetName: targetUser.displayName || targetUser.learnerName,
+        targetPhone: targetUser.phoneNumber,
+        senderUid: currentUid || targetUser.uid,
+        senderName: 'Qazaqsha Team',
+        senderRole: 'admin',
+        text: `Profile marked as verified by Qazaqsha Team for ${targetUser.displayName || targetUser.learnerName} (${targetUser.email}).`,
+      }).catch(() => undefined);
     }
   };
 
@@ -1001,6 +1107,14 @@ export function AdminPage({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            onClick={() => setEmailBrandingOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#173F35] hover:bg-[#1E5144] border border-[#9B7845]/70 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+          >
+            <MailCheck className="w-3.5 h-3.5 text-[#E7D8BE]" />
+            <span>Email Branding</span>
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setReconcileSummary(null);
               setReconcileError('');
@@ -1044,9 +1158,31 @@ export function AdminPage({
       </div>
 
       {error && (
-        <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-900 flex items-start gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{error}</span>
+        <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-900 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="break-all">{error}</span>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="font-bold text-[#173F35] underline cursor-pointer"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                  void navigator.clipboard.writeText(error).catch(() => undefined);
+                }
+              }}
+              className="font-semibold text-rose-800 underline cursor-pointer"
+            >
+              Copy Error
+            </button>
+          </div>
         </div>
       )}
 
@@ -1138,8 +1274,39 @@ export function AdminPage({
             Payments &amp; Payout Setup
             {pendingPaymentsCount > 0 ? ` (${pendingPaymentsCount} pending)` : ''}
           </button>
+          <button
+            type="button"
+            onClick={() => setTab('instagram')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
+              tab === 'instagram' ? 'bg-white text-[#173F35] shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <InstagramGlyph className="w-3.5 h-3.5 text-[#9B7845]" />
+            <span>Daily Instagram Posts</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('cultural_calendar')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
+              tab === 'cultural_calendar' ? 'bg-white text-[#173F35] shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5 text-[#9B7845]" />
+            <span>Cultural Calendar &amp; Celebrations</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('presentation')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
+              tab === 'presentation' ? 'bg-[#173F35] text-[#E7D8BE] shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <Presentation className="w-3.5 h-3.5 text-[#C4A063]" />
+            <span>Pitch Deck</span>
+          </button>
         </div>
 
+        {tab !== 'cultural_calendar' && tab !== 'presentation' && (
         <div className="flex flex-wrap items-center gap-2.5 flex-1 justify-end">
           <div className="relative min-w-[220px] flex-1 max-w-xs">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -1152,6 +1319,8 @@ export function AdminPage({
                   ? 'Search learner, payer, or reference...'
                   : tab === 'messages'
                   ? 'Search learner or message...'
+                  : tab === 'instagram'
+                  ? 'Search Kazakh phrase, topic, or caption...'
                   : 'Search name, email, or device...'
               }
               className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500"
@@ -1243,6 +1412,30 @@ export function AdminPage({
               <option value="signup">Signups Only</option>
               <option value="login">Logins Only</option>
             </select>
+          ) : tab === 'instagram' ? (
+            <>
+              <select
+                value={igFormatFilter}
+                onChange={(e) => setIgFormatFilter(e.target.value as 'ALL' | IgPostFormat)}
+                aria-label="Filter by Instagram post format"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium bg-white"
+              >
+                <option value="ALL">All Formats</option>
+                <option value="Carousel">Carousel</option>
+                <option value="Reel">Reel</option>
+                <option value="Single Post">Single Post</option>
+              </select>
+              <select
+                value={igStatusFilter}
+                onChange={(e) => setIgStatusFilter(e.target.value as 'ALL' | 'pending' | 'posted')}
+                aria-label="Filter by Instagram posted status"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium bg-white"
+              >
+                <option value="ALL">All Posts</option>
+                <option value="pending">Ready to Post</option>
+                <option value="posted">Posted</option>
+              </select>
+            </>
           ) : (
             <select
               value={paymentStatusFilter}
@@ -1258,6 +1451,7 @@ export function AdminPage({
             </select>
           )}
         </div>
+        )}
       </div>
 
       {/* Main Data View */}
@@ -1593,6 +1787,18 @@ export function AdminPage({
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
+                          {!u.emailVerified && (
+                            <button
+                              type="button"
+                              disabled={entitlementSaving}
+                              onClick={() => void handleToggleUserVerified(u, true)}
+                              title={`Mark ${u.displayName || u.learnerName} as verified`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            >
+                              <MailCheck className="w-3.5 h-3.5" />
+                              <span>Verify</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => openLearnerChat(u.uid)}
@@ -2031,7 +2237,7 @@ export function AdminPage({
             ))
           )}
         </div>
-      ) : (
+      ) : tab === 'payments' ? (
         <div className="space-y-6">
           {/* Payment & Payout Financial Summary Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -2112,7 +2318,7 @@ export function AdminPage({
                   onChange={(e) =>
                     setPaymentSettings((p) => ({ ...p, recipientName: e.target.value }))
                   }
-                  placeholder="Danish Sadiq"
+                  placeholder="Qazaqsha Team"
                   maxLength={80}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
@@ -2356,6 +2562,22 @@ export function AdminPage({
             )}
           </div>
         </div>
+      ) : tab === 'instagram' ? (
+        <AdminInstagramStudio
+          searchQuery={search}
+          formatFilter={igFormatFilter}
+          statusFilter={igStatusFilter}
+        />
+      ) : tab === 'cultural_calendar' ? (
+        <AdminCulturalStudio />
+      ) : (
+        <div className="space-y-4">
+          <PitchDeckPage
+            embedded
+            onExit={() => setTab('users')}
+            onOpenFullscreenUrl={onOpenPitchDeck}
+          />
+        </div>
       )}
 
       {/* User Detail Modal / Drawer */}
@@ -2575,6 +2797,38 @@ export function AdminPage({
                       );
                     })}
                   </div>
+                </div>
+
+                {/* Admin Manual Verification Control */}
+                <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0F2447]">
+                      <MailCheck className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>
+                        Profile Verification ({selectedUser.emailVerified ? 'Verified' : 'Unverified'})
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-500">
+                      Marks the learner&apos;s Qazaqsha profile record as verified in the database.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={entitlementSaving}
+                    onClick={() =>
+                      void handleToggleUserVerified(selectedUser, !selectedUser.emailVerified)
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+                      selectedUser.emailVerified
+                        ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    }`}
+                  >
+                    <MailCheck className="w-3.5 h-3.5" />
+                    <span>
+                      {selectedUser.emailVerified ? 'Mark Unverified' : 'Verify Learner'}
+                    </span>
+                  </button>
                 </div>
 
                 {/* Block / Unblock Account Control */}
@@ -2843,6 +3097,11 @@ export function AdminPage({
           </div>
         </div>
       )}
+
+      <AdminEmailBrandingModal
+        open={emailBrandingOpen}
+        onClose={() => setEmailBrandingOpen(false)}
+      />
     </div>
   );
 }

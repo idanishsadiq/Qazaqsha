@@ -113,6 +113,10 @@
           "type": "string",
           "enum": ["free", "go", "plus", "pro"]
         },
+        "referralCode": {
+          "type": "string",
+          "maxLength": 40
+        },
         "isBlocked": {
           "type": "boolean"
         },
@@ -675,6 +679,336 @@
         }
       },
       "required": ["uid", "senderUid", "senderRole", "senderName", "text", "createdAt"]
+    },
+    "SocialStudioItem": {
+      "title": "SocialStudioItem",
+      "description": "Admin-managed social media content item covering Feed, Carousel, Stories, Reels, Animations, Quizzes, Captions, Calendar schedule, and Linguistic QC.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "contentType": { "type": "string", "enum": ["feed", "carousel", "story", "reel", "animation", "quiz", "campaign"] },
+        "format": { "type": "string", "enum": ["square", "portrait", "landscape", "carousel", "profile", "story", "reel", "animation", "quiz"] },
+        "designTheme": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "pillar": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["draft", "review", "approved", "scheduled", "published", "archived"] },
+        "platform": { "type": "string", "enum": ["instagram", "facebook", "tiktok", "youtube_shorts"] },
+        "platforms": { "type": "array", "maxItems": 6, "items": { "type": "string" } },
+        "scheduledDate": { "type": "string", "maxLength": 20 },
+        "scheduledTime": { "type": "string", "maxLength": 20 },
+        "bestTime": { "type": "string", "maxLength": 60 },
+        "dayNumber": { "type": "integer" },
+        "hook": { "type": "string", "maxLength": 500 },
+        "caption": { "type": "string", "maxLength": 4500 },
+        "hashtags": { "type": "string", "maxLength": 1500 },
+        "cta": { "type": "string", "maxLength": 400 },
+        "altText": { "type": "string", "maxLength": 800 },
+        "bilingualNote": { "type": "string", "maxLength": 1500 },
+        "suggestedVisuals": { "type": "string", "maxLength": 1000 },
+        "backgroundAssetUrl": { "type": "string", "maxLength": 600 },
+        "captionVariations": { "type": "array", "maxItems": 6, "items": { "type": "string" } },
+        "slides": { "type": "array", "maxItems": 15, "items": { "type": "object" } },
+        "stories": { "type": "array", "maxItems": 10, "items": { "type": "object" } },
+        "reelScenes": { "type": "array", "maxItems": 16, "items": { "type": "object" } },
+        "quizData": { "type": "object" },
+        "animationConfig": { "type": "object" },
+        "qcChecklist": { "type": "object" },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "isSeededDay": { "type": "boolean" },
+        "versionNumber": { "type": "integer" },
+        "publishedAtMs": { "type": "integer" },
+        "createdAtMs": { "type": "integer" },
+        "updatedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "title",
+        "contentType",
+        "format",
+        "designTheme",
+        "pillar",
+        "status",
+        "platform",
+        "platforms",
+        "scheduledDate",
+        "scheduledTime",
+        "bestTime",
+        "dayNumber",
+        "hook",
+        "caption",
+        "hashtags",
+        "cta",
+        "altText",
+        "bilingualNote",
+        "suggestedVisuals",
+        "backgroundAssetUrl",
+        "captionVariations",
+        "slides",
+        "stories",
+        "reelScenes",
+        "quizData",
+        "animationConfig",
+        "qcChecklist",
+        "notes",
+        "isSeededDay",
+        "versionNumber",
+        "publishedAtMs",
+        "createdAtMs",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SocialStudioVersion": {
+      "title": "SocialStudioVersion",
+      "description": "Immutable version snapshot for a SocialStudioItem.",
+      "type": "object",
+      "properties": {
+        "versionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "versionNumber": { "type": "integer" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "snapshot": { "type": "object" },
+        "savedByEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "createdAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["versionId", "itemId", "versionNumber", "summary", "snapshot", "savedByEmail", "createdAtMs", "createdAt"]
+    },
+    "SocialStudioAsset": {
+      "title": "SocialStudioAsset",
+      "description": "Custom uploaded brand asset, motif, or background image stored in the Brand Asset Library.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "folder": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["logo", "background", "ornament", "template", "audio", "upload"] },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "dataUrl": { "type": "string", "minLength": 1, "maxLength": 650000 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAtMs": { "type": "integer" },
+        "updatedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "folder", "category", "mimeType", "width", "height", "dataUrl", "notes", "createdAtMs", "updatedAtMs", "createdAt", "updatedAt"]
+    },
+    "SocialStudioMetric": {
+      "title": "SocialStudioMetric",
+      "description": "Manually recorded social media performance metrics per post, story, quiz, or reel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "itemTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "format": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "platform": { "type": "string", "enum": ["instagram", "facebook", "tiktok", "youtube_shorts"] },
+        "dateLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "reach": { "type": "integer" },
+        "impressions": { "type": "integer" },
+        "likes": { "type": "integer" },
+        "comments": { "type": "integer" },
+        "shares": { "type": "integer" },
+        "saves": { "type": "integer" },
+        "storyViews": { "type": "integer" },
+        "storyInteractions": { "type": "integer" },
+        "pollResponses": { "type": "integer" },
+        "reelViews": { "type": "integer" },
+        "avgWatchSeconds": { "type": "number" },
+        "profileVisits": { "type": "integer" },
+        "followersGained": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAtMs": { "type": "integer" },
+        "updatedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "itemId",
+        "itemTitle",
+        "category",
+        "format",
+        "platform",
+        "dateLabel",
+        "reach",
+        "impressions",
+        "likes",
+        "comments",
+        "shares",
+        "saves",
+        "storyViews",
+        "storyInteractions",
+        "pollResponses",
+        "reelViews",
+        "avgWatchSeconds",
+        "profileVisits",
+        "followersGained",
+        "notes",
+        "createdAtMs",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CulturalEvent": {
+      "title": "CulturalEvent",
+      "description": "Admin-managed Kazakhstan national holiday, cultural/historical occasion, international observance, historical anniversary, or movable religious date.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "titleKazakh": { "type": "string", "maxLength": 220 },
+        "titleRussian": { "type": "string", "maxLength": 220 },
+        "category": { "type": "string", "enum": ["national_holiday", "cultural_occasion", "international_day", "historical_anniversary", "movable_religious"] },
+        "priorityClass": { "type": "string", "enum": ["kazakhstan_national_priority", "kazakh_cultural_literary", "international_observance", "historical_anniversary", "movable_religious"] },
+        "officialStatus": { "type": "string", "enum": ["official_national_holiday", "official_public_holiday", "official_professional_cultural_day", "un_unesco_international_day", "historical_anniversary_milestone", "movable_religious_observance"] },
+        "recurrenceType": { "type": "string", "enum": ["annual_fixed", "annual_nth_weekday", "movable_dates", "one_time"] },
+        "month": { "type": "integer" },
+        "day": { "type": "integer" },
+        "eventYear": { "type": "integer" },
+        "summary": { "type": "string", "maxLength": 1500 },
+        "observanceAuthority": { "type": "string", "maxLength": 200 },
+        "statusNote": { "type": "string", "maxLength": 500 },
+        "isCustom": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "createdAtMs": { "type": "integer" },
+        "updatedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "category", "priorityClass", "officialStatus", "recurrenceType", "month", "day", "summary", "observanceAuthority", "statusNote", "isCustom", "enabled", "createdAtMs", "updatedAtMs", "createdAt", "updatedAt"]
+    },
+    "CulturalCarousel": {
+      "title": "CulturalCarousel",
+      "description": "Admin-only generated 4:5 cultural educational carousel record with research dossier, approval status, caption, hashtags, and slides metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "eventSlug": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "eventYearKey": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "versionNumber": { "type": "integer" },
+        "eventTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "eventDateIso": { "type": "string", "maxLength": 20 },
+        "targetYear": { "type": "integer" },
+        "category": { "type": "string", "enum": ["national_holiday", "cultural_occasion", "international_day", "historical_anniversary", "movable_religious"] },
+        "officialStatus": { "type": "string", "enum": ["official_national_holiday", "official_public_holiday", "official_professional_cultural_day", "un_unesco_international_day", "historical_anniversary_milestone", "movable_religious_observance"] },
+        "projectionStatus": { "type": "string", "enum": ["confirmed", "projected", "requires_verification"] },
+        "languageMode": { "type": "string", "enum": ["en", "kk", "ru", "en_kk"] },
+        "artStyle": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["draft", "awaiting_approval", "approved", "published", "archived"] },
+        "slides": { "type": "array", "maxItems": 12, "items": { "type": "object" } },
+        "caption": { "type": "string", "maxLength": 4500 },
+        "hashtags": { "type": "string", "maxLength": 1500 },
+        "cta": { "type": "string", "maxLength": 400 },
+        "altText": { "type": "string", "maxLength": 1000 },
+        "suggestedPublishDate": { "type": "string", "maxLength": 24 },
+        "researchDossier": { "type": "object" },
+        "qcChecklist": { "type": "object" },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "createdAtMs": { "type": "integer" },
+        "updatedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "eventId", "eventSlug", "eventYearKey", "versionNumber", "eventTitle", "eventDateIso", "targetYear", "category", "officialStatus", "projectionStatus", "languageMode", "artStyle", "status", "slides", "caption", "hashtags", "cta", "altText", "suggestedPublishDate", "researchDossier", "qcChecklist", "notes", "createdAtMs", "updatedAtMs", "createdAt", "updatedAt"]
+    },
+    "CulturalSlideArt": {
+      "title": "CulturalSlideArt",
+      "description": "Individual 4:5 artwork asset for a single CulturalCarousel slide, stored in subcollection to respect Firestore 1 MiB document size caps.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "carouselId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "slideId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "imageDataUrl": { "type": "string", "maxLength": 550000 },
+        "artStatus": { "type": "string", "enum": ["pending", "local_vector", "curated_landmark", "ai_generated", "fallback_api_unavailable"] },
+        "artModelUsed": { "type": "string", "maxLength": 80 },
+        "artErrorMessage": { "type": "string", "maxLength": 320 },
+        "artPrompt": { "type": "string", "maxLength": 800 },
+        "artStyle": { "type": "string", "maxLength": 64 },
+        "updatedAtMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "carouselId", "slideId", "imageDataUrl", "artStatus", "artModelUsed", "artErrorMessage", "artPrompt", "artStyle", "updatedAtMs", "updatedAt"]
+    },
+    "CulturalStudioSettings": {
+      "title": "CulturalStudioSettings",
+      "description": "Admin-only Cultural Calendar automation lead times and generation defaults.",
+      "type": "object",
+      "properties": {
+        "autoDetectEnabled": { "type": "boolean" },
+        "timezone": { "type": "string", "enum": ["Asia/Almaty"] },
+        "researchLeadDays": { "type": "integer" },
+        "draftLeadDays": { "type": "integer" },
+        "approvalLeadDays": { "type": "integer" },
+        "finalizeLeadDays": { "type": "integer" },
+        "defaultSlideCountMode": { "type": "string", "enum": ["auto", "fixed"] },
+        "defaultSlideCount": { "type": "integer" },
+        "defaultLanguageMode": { "type": "string", "enum": ["en", "kk", "ru", "en_kk"] },
+        "defaultArtStyle": { "type": "string", "maxLength": 64 },
+        "preventDuplicatesPerEventYear": { "type": "boolean" },
+        "requireAuthoritativeSources": { "type": "boolean" },
+        "strictKazakhCyrillic": { "type": "boolean" },
+        "updatedAtMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["autoDetectEnabled", "timezone", "researchLeadDays", "draftLeadDays", "approvalLeadDays", "finalizeLeadDays", "defaultSlideCountMode", "defaultSlideCount", "defaultLanguageMode", "defaultArtStyle", "preventDuplicatesPerEventYear", "requireAuthoritativeSources", "strictKazakhCyrillic", "updatedAtMs", "updatedAt"]
+    },
+    "ReferralRedemption": {
+      "title": "ReferralRedemption",
+      "description": "Audit record of a verified learner redeeming a promotional referral code for plan access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 10,
+          "maxLength": 160,
+          "pattern": "^[^@\\s]+@(gmail|googlemail)\\.com$"
+        },
+        "learnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["level", "plus", "pro", "certificate"]
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1"]
+        },
+        "grantedTier": {
+          "type": "string",
+          "enum": ["free", "go", "plus", "pro"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "learnerName", "code", "itemType", "level", "grantedTier", "createdAt"]
     }
   },
   "firestore": {
@@ -702,13 +1036,17 @@
       "schema": { "$ref": "#/entities/PaymentRequest" },
       "description": "Direct payment confirmation requests for GO level, PLUS, PRO, or certificate unlocks."
     },
+    "/referralRedemptions/{redemptionId}": {
+      "schema": { "$ref": "#/entities/ReferralRedemption" },
+      "description": "Audit records for verified learners redeeming referral codes such as KazMSA67 for free plan access."
+    },
     "/certificates/{certId}": {
       "schema": { "$ref": "#/entities/CertificateRecord" },
       "description": "Publicly verifiable Qazaqsha proficiency certificate credentials without private PII."
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/PaymentSettings" },
-      "description": "Application configuration documents such as direct payment instructions, writable only by Admin."
+      "description": "Application configuration documents such as direct payment instructions or Cultural Studio settings, writable only by Admin."
     },
     "/supportThreads/{userId}": {
       "schema": { "$ref": "#/entities/SupportThread" },
@@ -717,6 +1055,34 @@
     "/supportThreads/{userId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/SupportMessage" },
       "description": "Individual messages between the Qazaqsha administrator and the learner."
+    },
+    "/socialStudioItems/{itemId}": {
+      "schema": { "$ref": "#/entities/SocialStudioItem" },
+      "description": "Admin-only Social Media Studio content items (Feed, Carousels, Stories, Reels, Animations, Quizzes, Calendar)."
+    },
+    "/socialStudioItems/{itemId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/SocialStudioVersion" },
+      "description": "Version history snapshots for Social Media Studio items."
+    },
+    "/socialStudioAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/SocialStudioAsset" },
+      "description": "Admin-only Brand Asset Library uploaded media and motifs."
+    },
+    "/socialStudioAnalytics/{metricId}": {
+      "schema": { "$ref": "#/entities/SocialStudioMetric" },
+      "description": "Admin-only manually tracked social performance analytics."
+    },
+    "/culturalEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/CulturalEvent" },
+      "description": "Admin-only Kazakhstan cultural holidays, international observances, historical anniversaries, and movable dates."
+    },
+    "/culturalCarousels/{carouselId}": {
+      "schema": { "$ref": "#/entities/CulturalCarousel" },
+      "description": "Admin-only generated 4:5 Cultural Calendar carousel packages and approval workflow state."
+    },
+    "/culturalCarousels/{carouselId}/slideArt/{slideId}": {
+      "schema": { "$ref": "#/entities/CulturalSlideArt" },
+      "description": "Admin-only per-slide 4:5 illustration data URLs for Cultural Carousels."
     }
   }
 }

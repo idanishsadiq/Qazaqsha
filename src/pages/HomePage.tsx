@@ -18,6 +18,7 @@ import { MembershipPlans } from '../components/MembershipPlans';
 import { PlacementTestModal } from '../components/PlacementTestModal';
 import { ContactHub } from '../components/ContactHub';
 import { QazaqshaLogo } from '../components/QazaqshaLogo';
+import { AboutQazaqshaSection } from '../components/AboutQazaqshaSection';
 import heroLandscapeImg from '../assets/images/hero_kazakhstan_landscape_1796581850385.jpg';
 import teaHospitalityImg from '../assets/images/kazakh_tea_hospitality_1796581850569.jpg';
 
@@ -32,7 +33,12 @@ export type NavDestination =
   | 'conversations'
   | 'revision'
   | 'tutor'
-  | 'admin';
+  | 'ailab'
+  | 'steppe3d'
+  | 'admin'
+  | 'privacy'
+  | 'terms'
+  | 'pitch';
 
 const CULTURAL_EXPRESSIONS = [
   {
@@ -69,7 +75,7 @@ export function HomePage({
   updateUserState?: (updater: (prev: UserState) => UserState) => void;
   userEmail?: string;
   paymentSettings?: PaymentSettings;
-  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode) => void;
+  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode, referralCode?: string) => void;
   onOpenAuth?: () => void;
 }) {
   const showAdmin = isAdminEmail(userEmail);
@@ -101,17 +107,17 @@ export function HomePage({
           <div className="lg:col-span-7 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-6 bg-[#0F2447] text-white">
             <div className="inline-flex items-center gap-3">
               <QazaqshaLogo size="md" variant="light" />
-              <p className="text-xs font-semibold text-teal-300 tracking-wide">
-                QAZAQSHA · THE KAZAKH LANGUAGE LEARNING ECOSYSTEM
+              <p className="text-xs font-semibold text-teal-300 tracking-wide uppercase">
+                Qazaqsha · Say It the Kazakh Way
               </p>
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.1] max-w-xl">
-              Discover the Language. Find Your Voice in Kazakh.
+              A Living Language. A Clear Path.
             </h1>
 
             <p className="text-base sm:text-lg text-slate-200 max-w-xl leading-relaxed">
-              More than a language — a connection to a culture. Learn. Understand. Speak. Belong. Built for English speakers with structured courses, cultural context, QR-verified proficiency certificates, and AI conversation practice.
+              Say It the Kazakh Way — built for English speakers with structured A1–C1 courses, cultural context, QR-verified proficiency certificates, and AI conversation practice.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -241,7 +247,7 @@ export function HomePage({
               Optional: Sign in to save progress to cloud
             </button>
           ) : (
-            <span className="text-slate-500">50 structured modules · 500+ words · 9 dialogues</span>
+            <span className="text-slate-500">50 structured modules · 3,090+ words · 9 dialogues</span>
           )}
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-left">
@@ -298,7 +304,7 @@ export function HomePage({
               num: '01.',
               icon: BookOpen,
               title: 'Vocabulary & Revision Centre',
-              text: 'Build 500+ A1 words and beyond with interactive flashcards, audio pronunciation, and spaced repetition.',
+              text: 'Master 3,090+ Kazakh words across A1–C1 and thematic collections with flashcards, audio, and spaced repetition.',
               action: () => onNavigate('revision'),
               cta: 'Open Revision Centre',
             },
@@ -421,6 +427,9 @@ export function HomePage({
           </div>
         </div>
       </section>
+
+      {/* About Qazaqsha Section */}
+      <AboutQazaqshaSection onNavigate={onNavigate} />
 
       {/* Membership Architecture: FREE / GO / PLUS / PRO */}
       <MembershipPlans

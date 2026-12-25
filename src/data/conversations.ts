@@ -247,4 +247,72 @@ export const CONVERSATIONS: ConversationItem[] = [
       correct: 'Data security and academic integrity',
     },
   },
+  {
+    id: 'conv-clinical-history',
+    title: 'Taking Patient History & Vitals',
+    level: 'B1',
+    setting: 'Medical exchange student interviewing a patient at a teaching clinic',
+    lines: [
+      { speaker: 'Медицина студенті (Student)', kz: 'Сәлеметсіз бе! Менің атым — Данияр, бүгін сіздің жағдайыңызды сұрастырып білемін. Қай жеріңіз ауырады?', en: 'Hello! My name is Daniyar, I will ask about your condition today. Where does it hurt?', guide: 'sä-le-met-SIZ be! me-NING ah-TYM Daniyar. qay je-ri-NGIZ ow-y-RAH-dy?' },
+      { speaker: 'Науқас (Patient)', kz: 'Кешеден бері басым айналып, кеуде тұсым аздап қысып тұр.', en: 'Since yesterday I have felt dizzy and have mild tightness in my chest.', guide: 'ke-she-DEN be-RI bah-SYM ay-nah-LYP, kew-DE too-SYM ahz-DAHP qy-SYP toor.' },
+      { speaker: 'Медицина студенті (Student)', kz: 'Түсінікті. Бірден онға дейін ауырсыну деңгейіңіз қанша? Дәріге аллергияңыз бар ма?', en: 'Understood. On a scale from one to ten, what is your pain level? Do you have any drug allergies?', guide: 'tü-si-nik-TI. bir-DEN ong-GHA de-YIN ow-yr-sy-NOO deng-ge-yi-NGIZ qahn-SHA? dä-ri-GE ahl-ler-gi-yah-NGYZ bar ma?' },
+      { speaker: 'Науқас (Patient)', kz: 'Бес деңгейінде. Аллергиям жоқ.', en: 'Around level five. I have no allergies.', guide: 'bes deng-ge-yin-DE. ahl-ler-gi-YAHM joq.' },
+      { speaker: 'Медицина студенті (Student)', kz: 'Рақмет. Қазір қан қысымыңызды және тамыр соғысыңызды өлшеп көрейік.', en: 'Thank you. Now let us measure your blood pressure and pulse.', guide: 'rahq-MET. qah-ZIR qahn qy-sy-my-ngyz-DY jä-NE tah-MYR so-ghy-sy-ngyz-DY öl-SHEP kö-re-YIK.' },
+    ],
+    comprehension: {
+      question: 'What did the patient report on the 1–10 pain scale?',
+      options: ['Level 2', 'Level 5', 'Level 8', 'Level 10'],
+      correct: 'Level 5',
+    },
+  },
+  {
+    id: 'conv-er-triage',
+    title: 'Emergency Room Triage',
+    level: 'B1',
+    setting: 'Assessing breathing, fever, and urgent symptoms at reception',
+    lines: [
+      { speaker: 'Кезекші дәрігер (Triage Doctor)', kz: 'Тыныс алуыңыз қалай? Қатты ентігу бар ма?', en: 'How is your breathing? Are you experiencing severe shortness of breath?', guide: 'ty-NYS ah-loo-y-NGYZ qah-LAY? qaht-TY yen-ti-GÜ bar ma?' },
+      { speaker: 'Науқас (Patient)', kz: 'Баспалдақпен көтерілгенде сәл ентігемін, бірақ қазір дем алуым қалыпты.', en: 'I get slightly winded climbing stairs, but my breathing is normal right now.', guide: 'bahs-pahl-dahq-PEN kö-te-ril-gen-DE säl yen-ti-ge-MIN, bi-RAHQ qah-ZIR dem ah-loo-YM qah-lyp-TY.' },
+      { speaker: 'Кезекші дәрігер (Triage Doctor)', kz: 'Жақсы. Терең тыныс алыңызшы, өкпеңізді тыңдап көрейін.', en: 'Good. Please take a deep breath so I can listen to your lungs.', guide: 'jahq-SY. te-RENG ty-NYS ah-ly-NGYZ-shi, ök-pe-ngiz-DI tyng-DAHP kö-re-YIN.' },
+      { speaker: 'Науқас (Patient)', kz: 'Жарайды, дәрігер. Қан талдауын тапсыру керек пе?', en: 'Okay, doctor. Do I need to take a blood test?', guide: 'jah-RAY-dy, dä-ri-GER. qahn tahl-dow-YN tahp-sy-ROO ke-REK pe?' },
+      { speaker: 'Кезекші дәрігер (Triage Doctor)', kz: 'Иә, алдымен қан талдауын аламыз, содан кейін нәтижесін түсіндіріп беремін.', en: 'Yes, first we will take a blood test, and then I will explain the results to you.', guide: 'ee-Ä, ahl-dy-MEN qahn tahl-dow-YN ah-lah-MYZ, so-DAN ke-YIN nä-ti-je-SIN tü-sin-di-RIP be-re-MIN.' },
+    ],
+    comprehension: {
+      question: 'When does the patient feel slightly winded?',
+      options: ['While sleeping', 'While climbing stairs', 'While drinking tea', 'While reading'],
+      correct: 'While climbing stairs',
+    },
+  },
+  {
+    id: 'conv-campus-clinic-briefing',
+    title: 'Clinical Rotation Briefing',
+    level: 'B2',
+    setting: 'Exchange student coordinating morning ward rounds at a hospital department',
+    lines: [
+      { speaker: 'Бөлімше меңгерушісі (Supervisor)', kz: 'Қош келдіңіздер! Бүгінгі клиникалық практикамыз терапия бөлімшесінің бесінші палатасында өтеді.', en: 'Welcome! Today’s clinical rotation takes place in ward five of the internal medicine department.', guide: 'qosh kel-di-ngiz-DER! bü-gin-GI kli-ni-kah-LYQ prahk-ti-kah-MYZ te-rah-PI-ya bö-lim-she-si-NING be-sin-SHI pah-lah-tah-syn-DA ö-te-DI.' },
+      { speaker: 'Студент (Exchange Student)', kz: 'Кешіріңіз, науқаспен сөйлескенде қандай сұрақтарға басымдық бергеніміз дұрыс?', en: 'Excuse me, which questions should we prioritize when speaking with the patient?', guide: 'ke-shi-ri-NGIZ, now-qahs-PEN söy-les-ken-DE qahn-DAY soo-rahq-tahr-GHA bah-sym-DYQ ber-ge-ni-MIZ doo-RYS?' },
+      { speaker: 'Бөлімше меңгерушісі (Supervisor)', kz: 'Ең алдымен шағымдары мен дәріге аллергиясын нақтылаңыз. Сонымен қатар, деректердің құпиялылығын қатаң сақтау керек.', en: 'First clarify their complaints and medication allergies. Furthermore, patient data confidentiality must be strictly maintained.', guide: 'yeng ahl-dy-MEN shah-ghym-dah-RY men dä-ri-GE ahl-ler-gi-yah-SYN nahq-ty-lah-NGYZ.' },
+    ],
+    comprehension: {
+      question: 'Besides complaints and allergies, what must students strictly protect?',
+      options: ['Cafeteria tickets', 'Patient data confidentiality', 'Exam seating', 'Bus routes'],
+      correct: 'Patient data confidentiality',
+    },
+  },
+  {
+    id: 'conv-research-collab',
+    title: 'Research Collaboration Meeting',
+    level: 'C1',
+    setting: 'Discussing methodology, feedback, and deadlines for a student project',
+    lines: [
+      { speaker: 'Жетекші (Advisor)', kz: 'Осыған байланысты жобаның алғашқы нәтижелерін талдап, кері байланыс жинау маңызды.', en: 'In connection with this, it is important to analyze the initial results of the project and gather feedback.', guide: 'o-sy-GHAN bay-lah-nys-TY jo-bah-NYNG ahl-ghahsh-QHY nä-ti-je-le-RIN tahl-DAHP, ke-RI bay-lah-NYS ji-NOW mah-ngyz-DY.' },
+      { speaker: 'Зерттеуші (Student)', kz: 'Менің ойымша, екі тәсілдің арасындағы айырмашылықты нақты дәлелдермен көрсетсек, мақаланың тиімділігі артады.', en: 'In my opinion, if we demonstrate the difference between the two methods with concrete evidence, the paper’s effectiveness will increase.', guide: 'me-NING o-yym-SHA, ye-KI tä-sil-DING ah-rah-syn-dah-GHY ah-yyr-mah-shy-lyq-TY nahq-TY dä-lel-der-MEN kör-set-SEK.' },
+      { speaker: 'Жетекші (Advisor)', kz: 'Өте орынды ұсыныс. Сайып келгенде, есепті тапсыру мерзіміне дейін жүйелі дайындалсақ, сәтті қорғаймыз.', en: 'That is a very sound proposal. Ultimately, if we prepare systematically before the submission deadline, we will defend it successfully.', guide: 'ö-TE o-ryn-DY oo-sy-NYS. sah-YYP kel-gen-DE, ye-sep-TI tahp-sy-ROO mer-zi-mi-NE de-YIN jü-ye-LI dah-yyn-dahl-SAHQ.' },
+    ],
+    comprehension: {
+      question: 'What did the advisor call the student’s suggestion to show concrete evidence?',
+      options: ['Too early', 'A very sound proposal', 'Unnecessary', 'Out of scope'],
+      correct: 'A very sound proposal',
+    },
+  },
 ];

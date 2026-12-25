@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Heart, Search, Shuffle, Check, Layers, Plus } from 'lucide-react';
-import type { LevelCode, PaymentItemType, UserState } from '../types';
+import { Heart, Search, Shuffle, Check, Layers, Plus, AudioLines, Brain } from 'lucide-react';
+import type { LevelCode, PaymentItemType, UserState, VocabWord } from '../types';
 import { VOCABULARY, VOCAB_CATEGORIES } from '../data/vocabulary';
 import { AudioControls } from '../components/KazakhUI';
 import { PracticeAccessGate } from '../components/PracticeAccessGate';
-import { hasPaidMembershipAccess } from '../utils/storage';
+import { PronunciationLab } from '../components/PronunciationLab';
+import { OfflineSm2Review } from '../components/OfflineSm2Review';
+import { hasPaidMembershipAccess, recordStudyMinutes } from '../utils/storage';
 
 export function VocabularyPage({
   userState,
@@ -18,18 +20,25 @@ export function VocabularyPage({
   userState: UserState;
   updateUserState: (updater: (prev: UserState) => UserState) => void;
   userEmail?: string;
-  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode) => void;
+  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode, referralCode?: string) => void;
   onTryFreeAlphabet?: () => void;
   onTryFreeModule?: () => void;
 }) {
   const hasPaidAccess = hasPaidMembershipAccess(userState, userEmail);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
-  const [viewMode, setViewMode] = useState<'cards' | 'flip' | 'personal'>('cards');
+  const [viewMode, setViewMode] = useState<'cards' | 'flip' | 'sm2' | 'pronunciation' | 'personal'>('cards');
+  const [labWord, setLabWord] = useState<VocabWord | undefined>(undefined);
   const [flipIndex, setFlipIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
   const PAGE_SIZE = 24;
+
+  const openPronunciationLab = (word: VocabWord) => {
+    setLabWord(word);
+    setViewMode('pronunciation');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const dailyWord = useMemo(() => {
     const dayNum = Math.floor(Date.now() / (24 * 60 * 60 * 1000));
@@ -72,8 +81,8 @@ export function VocabularyPage({
         subtitle={`Master ${VOCABULARY.length}+ Kazakh words across ${VOCAB_CATEGORIES.length} themed categories with native pronunciation, syllable breakdowns, Flip Practice, and your Personal Study List.`}
         highlights={[
           `${VOCABULARY.length}+ words with Kazakh audio & syllable guides`,
-          'Interactive Flip Flashcard mode & Random Shuffle',
-          'Save Favourite & Personal Deck lists across devices',
+          'Offline SM-2 spaced repetition flashcards with cached audio',
+          'Real-time Pronunciation & Intonation Lab vs native speakers',
           'Unlocked automatically across GO, PLUS & PRO plans',
         ]}
         userState={userState}
@@ -116,24 +125,27 @@ export function VocabularyPage({
           </p>
         </div>
 
-        <div className="flex gap-1 bg-white border border-slate-200 rounded-lg p-1">
+        <div className="flex flex-nowrap sm:flex-wrap gap-1 bg-white border border-slate-200 rounded-lg p-1 overflow-x-auto max-w-full">
           {[
             { id: 'cards', label: 'Word Cards' },
             { id: 'flip', label: 'Flip Practice' },
+            { id: 'sm2', label: 'SM-2 Offline', icon: Brain },
+            { id: 'pronunciation', label: 'Pronunciation Lab', icon: AudioLines },
             { id: 'personal', label: `My List (${userState.personalWordIds.length})` },
           ].map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => {
-                setViewMode(m.id as 'cards' | 'flip' | 'personal');
+                setViewMode(m.id as 'cards' | 'flip' | 'sm2' | 'pronunciation' | 'personal');
                 setPageIdx(0);
               }}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
-                viewMode === m.id ? 'bg-[#0F2447] text-white' : 'text-slate-600 hover:bg-slate-100'
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 min-h-9 ${
+                viewMode === m.id ? 'bg-[#102922] text-[#F5F5F0]' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              {m.label}
+              {m.icon && <m.icon className="w-3.5 h-3.5" />}
+              <span>{m.label}</span>
             </button>
           ))}
         </div>
@@ -152,10 +164,21 @@ export function VocabularyPage({
             {dailyWord.exampleKz} — {dailyWord.exampleEn}
           </p>
         </div>
-        <AudioControls text={dailyWord.kz} />
+        <div className="flex flex-wrap items-center gap-2">
+          <AudioControls text={dailyWord.kz} />
+          <button
+            type="button"
+            onClick={() => openPronunciationLab(dailyWord)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#C4A063]/20 border border-[#C4A063]/45 text-[#F5D08A] text-xs font-semibold hover:bg-[#C4A063]/30 cursor-pointer min-h-9"
+          >
+            <AudioLines className="w-3.5 h-3.5" />
+            <span>Compare Voice</span>
+          </button>
+        </div>
       </div>
 
-      {/* Filters */}
+      {/* Filters (hidden in SM-2 Offline & Pronunciation Lab since they have dedicated controls) */}
+      {viewMode !== 'sm2' && viewMode !== 'pronunciation' && (
       <div className="grid md:grid-cols-12 gap-3">
         <div className="md:col-span-5 relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
@@ -202,9 +225,69 @@ export function VocabularyPage({
             <span>Random</span>
           </button>
         </div>
-      </div>
 
-      {viewMode === 'flip' ? (
+        <div className="md:col-span-12 flex flex-wrap items-center gap-2 pt-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mr-1">
+            Thematic Lists:
+          </span>
+          {[
+            { cat: 'Regional Geography of Kazakhstan', label: 'Regional Geography', count: 100 },
+            { cat: 'Traditional Kazakh Crafts', label: 'Kazakh Crafts', count: 100 },
+            { cat: 'Steppe Flora & Fauna', label: 'Steppe Flora & Fauna', count: 100 },
+            { cat: 'Modern Professional Terminology', label: 'Modern Professional', count: 100 },
+          ].map((item) => {
+            const active = category === item.cat;
+            return (
+              <button
+                key={item.cat}
+                type="button"
+                onClick={() => {
+                  setCategory(active ? 'All' : item.cat);
+                  setPageIdx(0);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#102922] border-[#102922] text-[#F5F5F0]'
+                    : 'bg-white border-slate-200 text-slate-700 hover:border-teal-400 hover:text-teal-800'
+                }`}
+              >
+                <span>{item.label}</span>
+                <span className={`text-[10px] tabular-nums ${active ? 'text-[#C4A063]' : 'text-slate-400'}`}>
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      )}
+
+      {viewMode === 'sm2' ? (
+        <OfflineSm2Review
+          words={VOCABULARY}
+          userState={userState}
+          updateUserState={updateUserState}
+          initialCategory={category}
+          onPracticePronunciation={openPronunciationLab}
+        />
+      ) : viewMode === 'pronunciation' ? (
+        <PronunciationLab
+          words={category === 'All' ? VOCABULARY : VOCABULARY.filter((w) => w.category === category)}
+          initialWord={labWord || dailyWord}
+          showTransliteration={userState.showTransliteration}
+          onPracticeComplete={() =>
+            updateUserState((prev) =>
+              recordStudyMinutes(
+                {
+                  ...prev,
+                  speakingExercisesCompleted: (prev.speakingExercisesCompleted || 0) + 1,
+                },
+                1
+              )
+            )
+          }
+        />
+      ) : viewMode === 'flip' ? (
         filtered.length === 0 ? (
           <div className="rounded-xl bg-white border border-slate-200 p-8 text-center text-sm text-slate-600">
             No words match your current filter.
@@ -242,8 +325,18 @@ export function VocabularyPage({
               </motion.button>
             </AnimatePresence>
 
-            <div className="flex items-center justify-between">
-              <AudioControls text={currentFlipWord.kz} compact />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AudioControls text={currentFlipWord.kz} compact />
+                <button
+                  type="button"
+                  onClick={() => openPronunciationLab(currentFlipWord)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#102922] hover:border-[#9B7845] cursor-pointer"
+                >
+                  <AudioLines className="w-3.5 h-3.5 text-[#9B7845]" />
+                  <span>Compare</span>
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -348,7 +441,18 @@ export function VocabularyPage({
                 </div>
 
                 <div className="space-y-2.5 pt-3 border-t border-slate-100">
-                  <AudioControls text={w.kz} compact />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <AudioControls text={w.kz} compact />
+                    <button
+                      type="button"
+                      onClick={() => openPronunciationLab(w)}
+                      aria-label={`Compare pronunciation for ${w.kz}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-[#F5F5F0] text-[11px] font-semibold text-[#102922] hover:border-[#9B7845] cursor-pointer"
+                    >
+                      <AudioLines className="w-3.5 h-3.5 text-[#9B7845]" />
+                      <span>Compare</span>
+                    </button>
+                  </div>
                   <div className="flex gap-2">
                     <button
                       type="button"

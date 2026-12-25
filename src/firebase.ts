@@ -6,6 +6,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+auth.languageCode = 'en';
 export const firebaseProjectId = firebaseConfig.projectId;
 
 export enum OperationType {
@@ -158,6 +159,12 @@ export function getFriendlyAuthError(err: unknown): string {
     case 'auth/unauthorized-continue-uri':
     case 'auth/invalid-continue-uri':
       return 'The redirect domain is not yet authorized in Firebase Console > Authentication > Settings > Authorized domains.';
+    case 'auth/popup-blocked':
+      return 'Sign-in popup was blocked by your browser. Please allow popups for this site and try again.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this Gmail using a different sign-in method. Try signing in with your email and password.';
+    case 'auth/network-request-failed':
+      return 'Network error while connecting to Firebase Authentication. Please check your internet connection and try again.';
     default:
       return err instanceof Error ? err.message : 'Authentication failed. Please try again.';
   }

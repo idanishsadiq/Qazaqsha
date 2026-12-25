@@ -82,7 +82,7 @@ export function CoursesPage({
   userUid?: string;
   paymentRequests?: PaymentRequest[];
   paymentSettings?: PaymentSettings;
-  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode) => void;
+  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode, referralCode?: string) => void;
   onOpenVerify?: (certId: string) => void;
 }) {
   const [activeLevel, setActiveLevel] = useState<LevelCode>(initialLevel || 'A1');
@@ -289,7 +289,7 @@ export function CoursesPage({
 
         {/* 5-Stage Learning Stepper */}
         <div className="bg-white border border-slate-200 rounded-xl p-2 grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-          {STAGES.map((st) => {
+          {STAGES.map((st, idx) => {
             const Icon = st.icon;
             const active = stage === st.id;
             return (
@@ -297,7 +297,9 @@ export function CoursesPage({
                 key={st.id}
                 type="button"
                 onClick={() => goStage(st.id)}
-                className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`min-h-[42px] sm:min-h-0 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  idx === STAGES.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                } ${
                   active
                     ? 'bg-[#0F2447] text-white'
                     : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -1315,7 +1317,7 @@ export function CoursesPage({
       <MembershipPlans
         currentTier={userState.membershipTier}
         unlockedLevels={userState.unlockedLevels}
-        onSelectPlan={(itemType, lvl) => onOpenPayment?.(itemType, lvl)}
+        onSelectPlan={(itemType, lvl, referralCode) => onOpenPayment?.(itemType, lvl, referralCode)}
         onTryFree={() => {
           setActiveLevel('A1');
           const m1 = COURSE_LEVELS[0].modules[0];

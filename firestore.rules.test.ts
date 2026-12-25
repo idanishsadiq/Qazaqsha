@@ -12,4 +12,5 @@ export const DIRTY_DOZEN_CASES = [
   { name: '10. Unqualified certificate minting: examScore <= 70 or missing entitlement on /certificates/c1', expected: 'PERMISSION_DENIED' },
   { name: '11. Timestamp spoofing (createdAt != request.time)', expected: 'PERMISSION_DENIED' },
   { name: '12. Shadow field injection (isAdmin: true) on /users/u1, /paymentRequests/pr1, /certificates/c1, or /supportThreads/u1', expected: 'PERMISSION_DENIED' },
+  { name: '13. Non-admin reading/writing /culturalEvents, /culturalCarousels, slideArt, or /settings/culturalStudio', expected: 'PERMISSION_DENIED' },
 ] as const;

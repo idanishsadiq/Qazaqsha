@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
+  GoogleAuthProvider,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
   updateProfile,
   type User,
@@ -13,26 +15,22 @@ import {
   EyeOff,
   CheckCircle2,
   AlertCircle,
-  RefreshCw,
-  LogOut,
   KeyRound,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import {
   auth,
-  firebaseProjectId,
   getAuthErrorCode,
   getFriendlyAuthError,
   isGmailAddress,
 } from '../firebase';
 import { InstagramGlyph } from './ContactHub';
 import { QazaqshaLogo } from './QazaqshaLogo';
+import { VerificationWaitingView } from './VerificationWaitingView';
 import { QAZAQSHA_CONTACT } from '../utils/storage';
 import { registerPendingSignup } from '../utils/firestoreSync';
 import {
-  getResendCooldownRemaining,
-  hasRecentVerificationBeenSent,
   sendQazaqshaPasswordResetEmail,
   sendQazaqshaVerificationEmail,
 } from '../utils/emailVerification';
@@ -63,253 +61,21 @@ export function AuthGate({
   const [infoMsg, setInfoMsg] = useState('');
   const [syncWarning, setSyncWarning] = useState('');
   const [providerHelp, setProviderHelp] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
-
-  // Sync cooldown from persisted session state whenever user changes or modal opens
-  useEffect(() => {
-    if (!open || !user || user.emailVerified) return;
-    setResendCooldown(getResendCooldownRemaining(user.uid));
-  }, [open, user]);
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const t = window.setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
-    return () => window.clearTimeout(t);
-  }, [resendCooldown]);
-
-  const checkVerificationStatus = async (silent = false) => {
-    if (!auth.currentUser) return;
-    if (!silent) {
-      setBusy(true);
-      setError('');
-      setInfoMsg('');
-    }
-    try {
-      await auth.currentUser.reload();
-      if (auth.currentUser.emailVerified) {
-        await auth.currentUser.getIdToken(true);
-        onVerifiedRefresh();
-      } else if (!silent) {
-        setError(
-          'Your email address is not verified yet. Please open the verification email in your Gmail inbox (check Spam or Promotions if needed) and click VERIFY MY EMAIL.'
-        );
-      }
-    } catch (err) {
-      if (!silent) setError(getFriendlyAuthError(err));
-    } finally {
-      if (!silent) setBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!open || !user || user.emailVerified) return;
-    const handleFocus = () => {
-      void checkVerificationStatus(true);
-    };
-    window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
-  }, [open, user]);
 
   if (!open) return null;
 
-  const handleRetryProfileSync = async () => {
-    if (!user?.email) return;
-    setBusy(true);
-    setSyncWarning('');
-    setError('');
-    try {
-      await user.getIdToken(true);
-      await registerPendingSignup(user.uid, user.email, user.displayName, user.photoURL);
-      setInfoMsg('Your student profile is now synchronized with the Qazaqsha database.');
-    } catch (err) {
-      setSyncWarning(
-        err instanceof Error
-          ? err.message
-          : 'Could not sync your student profile yet. Please try again.'
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
   // Case: Signed in, waiting for email verification link click
   if (user && !user.emailVerified) {
-    const alreadySentThisSession = hasRecentVerificationBeenSent(user.uid);
-    const learnerGreeting =
-      user.displayName?.trim() || (user.email ? user.email.split('@')[0] : '') || 'Learner';
-
-    const handleResend = async () => {
-      if (resendCooldown > 0 || busy) return;
-      setBusy(true);
-      setError('');
-      setInfoMsg('');
-      try {
-        const result = await sendQazaqshaVerificationEmail(user);
-        if (result.status === 'already_verified') {
-          onVerifiedRefresh();
-          return;
-        }
-        if (result.status === 'cooldown') {
-          setResendCooldown(result.remainingSeconds);
-          setInfoMsg(
-            `Please wait ${result.remainingSeconds} seconds before requesting another verification email.`
-          );
-          return;
-        }
-        setResendCooldown(result.remainingSeconds);
-        setInfoMsg(`A fresh verification email has been sent to ${user.email}.`);
-      } catch (err) {
-        setError(getFriendlyAuthError(err));
-      } finally {
-        setBusy(false);
-      }
-    };
-
     return (
-      <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-        <div className="max-w-lg w-full rounded-2xl bg-[#F5F5F0] border border-[#E2DDD0] overflow-hidden shadow-2xl max-h-[92vh] overflow-y-auto">
-          {/* Forest Green (#173F35) & Heritage Gold (#9B7845) Brand Header */}
-          <div className="bg-[#173F35] text-white px-6 py-6 border-b-2 border-[#9B7845] flex items-start justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2.5 text-sm font-bold tracking-wide text-[#E7D8BE]">
-                <QazaqshaLogo size="sm" variant="light" />
-                <span>Qazaqsha</span>
-              </div>
-              <h2 className="text-xl sm:text-2xl font-bold font-display">
-                Welcome to Qazaqsha!
-              </h2>
-              <p className="text-xs text-[#D5E3DA]">
-                Your Gateway to the Kazakh Language.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Continue browsing"
-              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="p-6 sm:p-7 space-y-5 bg-white">
-            <div className="space-y-2 text-sm text-slate-700 leading-relaxed">
-              <p className="text-xs font-semibold text-[#9B7845]">
-                Сәлеметсіз бе, {learnerGreeting}!
-              </p>
-              <p>
-                Thank you for joining <strong className="text-[#173F35]">Qazaqsha</strong>. Your journey towards discovering, learning, and mastering the Kazakh language begins here.
-              </p>
-              <p>
-                To activate your student account and access your synced learning experience, please verify your email address using the link sent to{' '}
-                <strong className="text-[#173F35] underline break-all">{user.email}</strong>.
-              </p>
-            </div>
-
-            <div className="rounded-xl bg-[#F5F5F0] border border-[#E2DDD0] p-4 flex items-start gap-3">
-              <Mail className="w-5 h-5 text-[#173F35] shrink-0 mt-0.5" />
-              <div className="text-xs text-slate-700 space-y-1">
-                <p className="font-bold text-[#173F35]">
-                  {alreadySentThisSession
-                    ? 'Verification email delivered'
-                    : 'Verification pending for your account'}
-                </p>
-                <p className="leading-relaxed">
-                  Check your Gmail inbox (and Spam or Promotions folders if needed), click the verification button, and return here or click below to continue.
-                </p>
-              </div>
-            </div>
-
-            {syncWarning && (
-              <div className="rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-950 space-y-2">
-                <div className="flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
-                  <span>Profile sync delayed: {syncWarning}</span>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleRetryProfileSync()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#173F35] text-white font-semibold hover:bg-[#1E5144] cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Retry Profile Sync</span>
-                </button>
-              </div>
-            )}
-
-            {error && (
-              <div className="rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-900 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {infoMsg && (
-              <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900 flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{infoMsg}</span>
-              </div>
-            )}
-
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void checkVerificationStatus(false)}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#173F35] hover:bg-[#1E5144] text-white text-sm font-bold border border-[#9B7845] disabled:opacity-50 cursor-pointer transition-colors"
-              >
-                <CheckCircle2 className="w-4 h-4 text-[#E7D8BE]" />
-                <span>
-                  {busy ? 'Checking verification status...' : "I've Verified My Email — Continue"}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={busy || resendCooldown > 0}
-                onClick={() => void handleResend()}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#F5F5F0] text-[#173F35] border border-[#9B7845]/70 text-xs font-bold hover:bg-[#ECEBE3] disabled:opacity-50 cursor-pointer transition-colors"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>
-                  {resendCooldown > 0
-                    ? `Resend Verification Email (${resendCooldown}s)`
-                    : 'Resend Verification Email'}
-                </span>
-              </button>
-
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void signOut(auth)}
-                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 cursor-pointer transition-colors"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Use another Gmail</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="min-h-[40px] inline-flex items-center justify-center px-3 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer transition-colors"
-                >
-                  Continue browsing
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-[#F5F5F0] border-t border-[#E2DDD0] px-6 py-3.5 text-center space-y-0.5">
-            <div className="text-xs font-semibold text-[#173F35]">
-              Learn the language. Discover the culture. Connect with Kazakhstan.
-            </div>
-            <div className="text-[11px] text-slate-500">
-              Team Qazaqsha · &copy; 2026 Qazaqsha. All rights reserved.
-            </div>
-          </div>
-        </div>
-      </div>
+      <VerificationWaitingView
+        user={user}
+        variant="modal"
+        initialSyncWarning={syncWarning}
+        initialError={error}
+        initialInfo={infoMsg}
+        onClose={onClose}
+        onVerifiedRefresh={onVerifiedRefresh}
+      />
     );
   }
 
@@ -401,8 +167,12 @@ export function AuthGate({
       if (mode === 'signup') {
         const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
         const cleanName = name.trim().slice(0, 60);
-        await updateProfile(cred.user, { displayName: cleanName });
-        await cred.user.getIdToken(true);
+        try {
+          await updateProfile(cred.user, { displayName: cleanName });
+        } catch (profileErr) {
+          console.warn('Initial displayName update delayed:', profileErr);
+        }
+        await cred.user.getIdToken(true).catch(() => undefined);
 
         const [syncResult, emailResult] = await Promise.allSettled([
           registerPendingSignup(cred.user.uid, cleanEmail, cleanName, cred.user.photoURL),
@@ -418,11 +188,7 @@ export function AuthGate({
           );
         }
 
-        if (emailResult.status === 'fulfilled') {
-          if (emailResult.value.remainingSeconds > 0) {
-            setResendCooldown(emailResult.value.remainingSeconds);
-          }
-        } else {
+        if (emailResult.status === 'rejected') {
           setError(getFriendlyAuthError(emailResult.reason));
         }
       } else {
@@ -432,6 +198,50 @@ export function AuthGate({
       }
     } catch (err) {
       if (getAuthErrorCode(err) === 'auth/operation-not-allowed') setProviderHelp(true);
+      setError(getFriendlyAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setInfoMsg('');
+    setSyncWarning('');
+    setProviderHelp(false);
+    setBusy(true);
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const cred = await signInWithPopup(auth, provider);
+      if (cred.user.email && isGmailAddress(cred.user.email)) {
+        await cred.user.getIdToken(true).catch(() => undefined);
+        if (!cred.user.emailVerified) {
+          try {
+            await registerPendingSignup(
+              cred.user.uid,
+              cred.user.email.trim().toLowerCase(),
+              cred.user.displayName,
+              cred.user.photoURL
+            );
+          } catch (syncErr) {
+            console.warn('Google profile registration deferred:', syncErr);
+          }
+        }
+        onVerifiedRefresh();
+      }
+    } catch (err) {
+      const code = getAuthErrorCode(err);
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        // User dismissed popup — no loud error needed
+        return;
+      }
+      if (code === 'auth/operation-not-allowed') {
+        setError(
+          'Google Sign-In is not enabled yet in authentication settings (Authentication > Sign-in method > Google).'
+        );
+        return;
+      }
       setError(getFriendlyAuthError(err));
     } finally {
       setBusy(false);
@@ -449,7 +259,7 @@ export function AuthGate({
                 <QazaqshaLogo size="lg" variant="light" />
                 <div>
                   <div className="text-xl font-extrabold tracking-wide font-display">Qazaqsha</div>
-                  <div className="text-[11px] text-[#E7D8BE]">Your Gateway to the Kazakh Language.</div>
+                  <div className="text-[11px] text-[#E7D8BE]">Say It the Kazakh Way.</div>
                 </div>
               </div>
               <button
@@ -477,7 +287,7 @@ export function AuthGate({
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#E7D8BE] shrink-0" />
-              <span>Kaspi Direct: {QAZAQSHA_CONTACT.kaspiNumber} (Danish Sadiq)</span>
+              <span>Kaspi Direct: {QAZAQSHA_CONTACT.kaspiNumber} (Qazaqsha)</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#E7D8BE] shrink-0" />
@@ -648,11 +458,10 @@ export function AuthGate({
 
             {providerHelp && (
               <div className="rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-3 text-xs text-amber-950 space-y-1.5">
-                <p className="font-semibold">Firebase Email/Password Sign-In Setup Needed</p>
+                <p className="font-semibold">Email/Password Sign-In Not Enabled Yet</p>
                 <p className="leading-relaxed">
-                  Enable <strong>Email/Password</strong> in Firebase Console under{' '}
-                  <strong>Authentication &gt; Sign-in method &gt; Add new provider</strong> for project{' '}
-                  <code className="font-mono-data">{firebaseProjectId}</code>.
+                  Please enable <strong>Email/Password</strong> in your Qazaqsha authentication settings under{' '}
+                  <strong>Authentication &gt; Sign-in method</strong>.
                 </p>
               </div>
             )}
@@ -664,7 +473,7 @@ export function AuthGate({
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <button
                 type="submit"
                 disabled={busy}
@@ -678,6 +487,44 @@ export function AuthGate({
                   ? 'Create Account & Verify Email'
                   : 'Send Password Reset Email'}
               </button>
+
+              {mode !== 'reset' && (
+                <>
+                  <div className="relative flex items-center py-0.5">
+                    <div className="flex-grow border-t border-[#E2DDD0]" />
+                    <span className="px-2.5 text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                      or
+                    </span>
+                    <div className="flex-grow border-t border-[#E2DDD0]" />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleGoogleSignIn()}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold disabled:opacity-50 cursor-pointer transition-colors shadow-2xs"
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="#4285F4"
+                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                      />
+                    </svg>
+                    <span>Continue with Google</span>
+                  </button>
+                </>
+              )}
 
               <button
                 type="button"

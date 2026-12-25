@@ -15,10 +15,27 @@ import {
   Check,
   QrCode,
   Sparkles,
+  Tag,
 } from 'lucide-react';
-import type { LevelCode, PaymentItemType, PaymentRequest, PaymentSettings } from '../types';
-import { QAZAQSHA_CONTACT } from '../utils/storage';
-import { DEFAULT_PAYMENT_SETTINGS, getPriceForItem, submitPaymentRequest } from '../utils/firestoreSync';
+import type {
+  LevelCode,
+  MembershipTier,
+  PaymentItemType,
+  PaymentRequest,
+  PaymentSettings,
+} from '../types';
+import {
+  ACTIVE_REFERRAL_CODE,
+  isValidReferralCode,
+  normalizeReferralCode,
+  QAZAQSHA_CONTACT,
+} from '../utils/storage';
+import {
+  DEFAULT_PAYMENT_SETTINGS,
+  getPriceForItem,
+  redeemReferralCode,
+  submitPaymentRequest,
+} from '../utils/firestoreSync';
 import { InstagramGlyph } from './ContactHub';
 
 function isSafeHttpsUrl(val: string): boolean {
@@ -44,6 +61,11 @@ export function PaymentModal({
   paymentSettings,
   existingRequests,
   onSubmitted,
+  initialReferralCode,
+  currentTier = 'free',
+  currentUnlockedLevels = [],
+  currentUnlockedCertificates = [],
+  onReferralRedeemed,
 }: {
   open: boolean;
   onClose: () => void;
@@ -56,6 +78,16 @@ export function PaymentModal({
   paymentSettings: PaymentSettings;
   existingRequests: PaymentRequest[];
   onSubmitted: (req: PaymentRequest) => void;
+  initialReferralCode?: string;
+  currentTier?: MembershipTier;
+  currentUnlockedLevels?: LevelCode[];
+  currentUnlockedCertificates?: LevelCode[];
+  onReferralRedeemed?: (res: {
+    code: string;
+    membershipTier: MembershipTier;
+    unlockedLevels: LevelCode[];
+    unlockedCertificates: LevelCode[];
+  }) => void;
 }) {
   const settings = paymentSettings || DEFAULT_PAYMENT_SETTINGS;
   const [selectedType, setSelectedType] = useState<PaymentItemType>(itemType);
@@ -84,7 +116,16 @@ export function PaymentModal({
   const [error, setError] = useState('');
   const [submittedReq, setSubmittedReq] = useState<PaymentRequest | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState('');
+  const [referralInput, setReferralInput] = useState(initialReferralCode || '');
+  const [referralError, setReferralError] = useState('');
+  const [redeemedResult, setRedeemedResult] = useState<{
+    code: string;
+    membershipTier: MembershipTier;
+    unlockedLevels: LevelCode[];
+    unlockedCertificates: LevelCode[];
+  } | null>(null);
 
+  const referralApplied = isValidReferralCode(referralInput);
   const kaspiTarget = settings.kaspiPhoneOrLink.trim() || QAZAQSHA_CONTACT.kaspiNumber;
 
   useEffect(() => {
@@ -95,10 +136,13 @@ export function PaymentModal({
       setNote('');
       setError('');
       setSubmittedReq(null);
+      setRedeemedResult(null);
+      setReferralInput(initialReferralCode || '');
+      setReferralError('');
       setCheckoutStep('pay');
       setPaymentMethod(`Kaspi Gold (${kaspiTarget})`);
     }
-  }, [open, itemType, level, learnerName, kaspiTarget]);
+  }, [open, itemType, level, learnerName, kaspiTarget, initialReferralCode]);
 
   useEffect(() => {
     setReferenceCode(orderReference);
@@ -180,6 +224,49 @@ export function PaymentModal({
       window.setTimeout(() => setCopiedKey(''), 2000);
     } catch {
       // Ignore clipboard failures
+    }
+  };
+
+  const handleRedeemReferral = async () => {
+    setError('');
+    setReferralError('');
+    const clean = normalizeReferralCode(referralInput);
+    if (!clean) {
+      setReferralError('Enter your referral code to unlock free access.');
+      return;
+    }
+    if (!isValidReferralCode(clean)) {
+      setReferralError('That referral code is not recognized. Check spelling and try again.');
+      return;
+    }
+    if (!uid || !email) {
+      setReferralError('Please sign in with a verified Gmail account to activate your free plan.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await redeemReferralCode({
+        uid,
+        email,
+        learnerName: learnerName || 'Learner',
+        code: clean,
+        itemType: selectedType,
+        level: selectedLevel,
+        currentTier,
+        currentUnlockedLevels,
+        currentUnlockedCertificates,
+      });
+      setRedeemedResult(res);
+      onReferralRedeemed?.(res);
+      setCheckoutStep('receipt');
+    } catch (err) {
+      setReferralError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to activate referral access right now. Please try again.'
+      );
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -342,11 +429,25 @@ export function PaymentModal({
                     : '5,000 ₸ optional after exam'}
                 </span>
               </div>
-              <div className="pt-2.5 border-t border-white/15 flex items-baseline justify-between">
+              <div className="pt-2.5 border-t border-white/15 flex items-baseline justify-between gap-2">
                 <span className="text-sm font-semibold text-slate-200">Total Due</span>
-                <span className="text-2xl sm:text-3xl font-extrabold font-mono-data text-teal-300 tabular-nums">
-                  {formattedPrice}
-                </span>
+                {referralApplied ? (
+                  <div className="text-right">
+                    <div className="text-xs line-through text-slate-400 font-mono-data tabular-nums">
+                      {formattedPrice}
+                    </div>
+                    <div className="text-2xl sm:text-3xl font-extrabold font-mono-data text-emerald-300 tabular-nums">
+                      0 ₸
+                    </div>
+                    <div className="text-[10px] font-bold text-emerald-200 tracking-wide">
+                      FREE · {ACTIVE_REFERRAL_CODE}
+                    </div>
+                  </div>
+                ) : (
+                  <span className="text-2xl sm:text-3xl font-extrabold font-mono-data text-teal-300 tabular-nums">
+                    {formattedPrice}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -377,30 +478,37 @@ export function PaymentModal({
             {/* Top Stepper & Close Button */}
             <div className="flex items-center justify-between gap-3">
               {checkoutStep !== 'receipt' ? (
-                <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutStep('pay')}
-                    className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                      checkoutStep === 'pay' ? 'bg-[#0F2447] text-white' : 'text-slate-600'
-                    }`}
-                  >
-                    1. Transfer via Kaspi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutStep('confirm')}
-                    className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                      checkoutStep === 'confirm' ? 'bg-[#0F2447] text-white' : 'text-slate-600'
-                    }`}
-                  >
-                    2. Confirm Receipt
-                  </button>
-                </div>
+                referralApplied ? (
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                    <Tag className="w-4 h-4" />
+                    <span>Referral Applied · Instant Free Access</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutStep('pay')}
+                      className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer transition-colors whitespace-nowrap min-h-[36px] ${
+                        checkoutStep === 'pay' ? 'bg-[#0F2447] text-white' : 'text-slate-600'
+                      }`}
+                    >
+                      1. Transfer via Kaspi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutStep('confirm')}
+                      className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer transition-colors whitespace-nowrap min-h-[36px] ${
+                        checkoutStep === 'confirm' ? 'bg-[#0F2447] text-white' : 'text-slate-600'
+                      }`}
+                    >
+                      2. Confirm Receipt
+                    </button>
+                  </div>
+                )
               ) : (
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
                   <Sparkles className="w-4 h-4" />
-                  <span>Enrollment Submitted</span>
+                  <span>{redeemedResult ? 'Free Access Activated' : 'Enrollment Submitted'}</span>
                 </div>
               )}
 
@@ -414,7 +522,55 @@ export function PaymentModal({
               </button>
             </div>
 
-            {matchingPending && checkoutStep !== 'receipt' && (
+            {checkoutStep !== 'receipt' && (
+              <div className="rounded-xl bg-[#F5F5F0] border border-[#173F35]/15 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="modal-referral-code"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F2447]"
+                  >
+                    <Tag className="w-3.5 h-3.5 text-[#173F35]" />
+                    <span>Have a Referral Code?</span>
+                  </label>
+                  {referralApplied && (
+                    <span className="text-[11px] font-bold text-emerald-700">
+                      {ACTIVE_REFERRAL_CODE} applied · 100% Free
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    id="modal-referral-code"
+                    type="text"
+                    value={referralInput}
+                    onChange={(e) => {
+                      setReferralInput(e.target.value);
+                      if (referralError) setReferralError('');
+                    }}
+                    placeholder="Enter referral code (optional)"
+                    maxLength={40}
+                    className="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono-data font-semibold text-[#0F2447] placeholder:font-sans placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-teal-600 min-h-[40px]"
+                  />
+                  {referralInput && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReferralInput('');
+                        setReferralError('');
+                      }}
+                      className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer min-h-[40px]"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {referralError && (
+                  <p className="text-xs font-semibold text-rose-700">{referralError}</p>
+                )}
+              </div>
+            )}
+
+            {matchingPending && checkoutStep !== 'receipt' && !referralApplied && (
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 flex items-start gap-2.5 text-xs text-amber-950">
                 <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <div>
@@ -425,7 +581,48 @@ export function PaymentModal({
               </div>
             )}
 
-            {checkoutStep === 'pay' && (
+            {checkoutStep !== 'receipt' && referralApplied && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 space-y-4">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-700 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold text-emerald-950">
+                      Unlock {itemTitle} for Free
+                    </h3>
+                    <p className="text-xs text-emerald-900 leading-relaxed">
+                      Referral code <strong className="font-mono-data">{ACTIVE_REFERRAL_CODE}</strong>{' '}
+                      waives 100% of the cost (<span className="line-through">{formattedPrice}</span>{' '}
+                      &rarr; <strong>0 ₸</strong>). Switch your plan or level on the left before
+                      activating if you prefer another plan.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-white border border-emerald-200 p-3.5 grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <div className="text-slate-500">Selected Plan</div>
+                    <div className="font-bold text-[#0F2447]">{itemTitle}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">Total Due</div>
+                    <div className="font-extrabold font-mono-data text-emerald-700">0 ₸ (FREE)</div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleRedeemReferral()}
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#173F35] hover:bg-[#1E5144] text-white text-sm font-bold cursor-pointer transition-colors disabled:opacity-50 min-h-[46px]"
+                >
+                  <Sparkles className="w-4 h-4 text-[#E7D8BE]" />
+                  <span>{busy ? 'Activating Free Access...' : 'Activate Free Access Now'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {checkoutStep === 'pay' && !referralApplied && (
               <div className="space-y-4">
                 {/* Kaspi Gold Executive Card */}
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4">
@@ -561,14 +758,14 @@ export function PaymentModal({
               </div>
             )}
 
-            {checkoutStep === 'confirm' && (
+            {checkoutStep === 'confirm' && !referralApplied && (
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-1">
                   <h3 className="text-base font-bold text-[#0F2447]">
                     Confirm Your Transfer Details
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Provide the sender name from your Kaspi receipt so Danish Sadiq can verify and unlock your plan immediately.
+                    Provide the sender name from your Kaspi receipt so the Qazaqsha Team can verify and unlock your plan immediately.
                   </p>
                 </div>
 
@@ -668,7 +865,60 @@ export function PaymentModal({
               </form>
             )}
 
-            {checkoutStep === 'receipt' && submittedReq && (
+            {checkoutStep === 'receipt' && redeemedResult && (
+              <div className="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-5 space-y-4">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-700 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold text-emerald-950">
+                      Free Access Activated!
+                    </h3>
+                    <p className="text-xs text-emerald-900 leading-relaxed">
+                      <strong>{itemTitle}</strong> is now unlocked on your account via referral code{' '}
+                      <strong className="font-mono-data">{redeemedResult.code}</strong>. Your
+                      updated access is saved across all your devices.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-white border border-emerald-200 p-3.5 grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <div className="text-slate-500">Active Tier</div>
+                    <div className="font-bold text-[#0F2447] uppercase font-mono-data">
+                      {redeemedResult.membershipTier}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">Referral Code</div>
+                    <div className="font-bold text-emerald-700 font-mono-data">
+                      {redeemedResult.code}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">Unlocked Levels</div>
+                    <div className="font-semibold text-[#0F2447]">
+                      {redeemedResult.unlockedLevels.join(', ') || selectedLevel}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">Amount Charged</div>
+                    <div className="font-bold text-emerald-700 font-mono-data">0 ₸</div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-5 py-2.5 rounded-lg bg-[#173F35] hover:bg-[#1E5144] text-white text-xs font-bold cursor-pointer min-h-[42px]"
+                  >
+                    Start Learning
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {checkoutStep === 'receipt' && !redeemedResult && submittedReq && (
               <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-5 space-y-4">
                 <div className="flex items-start gap-3">
                   <CheckCircle2 className="w-6 h-6 text-emerald-700 shrink-0 mt-0.5" />
@@ -742,7 +992,11 @@ export function PaymentModal({
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
             <span className="inline-flex items-center gap-1">
               <CreditCard className="w-3.5 h-3.5 text-teal-700" />
-              <span>Direct Kaspi settlement · Zero intermediary fees</span>
+              <span>
+                {referralApplied || redeemedResult
+                  ? `Referral access active · ${ACTIVE_REFERRAL_CODE}`
+                  : 'Direct Kaspi settlement · Zero intermediary fees'}
+              </span>
             </span>
             <button
               type="button"

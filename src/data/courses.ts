@@ -1,6 +1,12 @@
 import type { CourseLevel } from '../types';
 import { A1_MODULES } from './a1Modules';
 
+const rangeIds = (prefix: string, count = 50): string[] =>
+  Array.from({ length: count }, (_, i) => `${prefix}-${i + 1}`);
+
+const withAll = (existing: string[], prefix: string, count = 50): string[] =>
+  Array.from(new Set([...existing, ...rangeIds(prefix, count)]));
+
 export const COURSE_LEVELS: CourseLevel[] = [
   {
     code: 'A1',
@@ -12,7 +18,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
   {
     code: 'A2',
     title: 'Elementary',
-    subtitle: 'Daily routine, time, shopping, directions, tenses, and campus dialogues.',
+    subtitle: '500+ words across 10 modules: daily routine, time, shopping, directions, tenses, and campus dialogues.',
     modules: [
       {
         id: 'a2-m1',
@@ -20,7 +26,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Daily Routine',
         objectives: ['Describe morning and evening habits', 'Use habitual present endings -а/-е/-й'],
         explanation: 'Describe your day with verbs like тұру (wake up), жұмыс істеу (work), оқу (study).',
-        vocabIds: ['wk-1', 'vb-3', 'vb-4'],
+        vocabIds: withAll(['wk-1', 'vb-3', 'vb-4'], 'a2m1'),
         grammarNote: 'Мен ерте тұрамын (I wake up early).',
         examples: [{ kz: 'Мен сағат жетіде тұрамын.', en: 'I wake up at seven o’clock.', guide: 'men sah-GHAT je-ti-DE too-RAH-myn' }],
         speakingPrompt: 'Мен таңертең шай ішемін.',
@@ -34,7 +40,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Time & Dates',
         objectives: ['Name days of the week and months', 'Ask and tell the time'],
         explanation: 'Use "Сағат неше болды?" to ask the time and Locative "-да/-де" for "at" an hour.',
-        vocabIds: ['dm-1', 'dm-2', 'dm-3', 'dm-4', 'dm-5'],
+        vocabIds: withAll(['dm-1', 'dm-2', 'dm-3', 'dm-4', 'dm-5'], 'a2m2'),
         grammarNote: 'Сағат үште (at three o’clock).',
         examples: [{ kz: 'Сағат үште кездесеміз.', en: 'We meet at three o’clock.', guide: 'sah-GHAT üsh-TE kez-de-se-MIZ' }],
         speakingPrompt: 'Бүгін дүйсенбі.',
@@ -48,7 +54,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Shopping & Prices',
         objectives: ['Ask prices and compare costs', 'Pay by card or cash'],
         explanation: 'Use "Қанша тұрады?" (How much is it?) and "Картамен төлеймін" (I pay by card).',
-        vocabIds: ['sh-1', 'sh-2', 'sh-3', 'sh-4', 'sh-5'],
+        vocabIds: withAll(['sh-1', 'sh-2', 'sh-3', 'sh-4', 'sh-5'], 'a2m3'),
         grammarNote: 'Instrumental -мен/-бен/-пен expresses means: картамен (by card).',
         examples: [{ kz: 'Мынау қанша тұрады?', en: 'How much does this cost?', guide: 'my-NOW qahn-SHA too-RAH-dy' }],
         speakingPrompt: 'Картамен төлеймін.',
@@ -62,7 +68,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Locations & Directions',
         objectives: ['Ask where places are', 'Understand left, right, and straight ahead'],
         explanation: 'Combine Dative (-ға/-ге) for direction with clear street landmarks.',
-        vocabIds: ['dir-1', 'dir-2', 'dir-3', 'dir-4', 'tr-2'],
+        vocabIds: withAll(['dir-1', 'dir-2', 'dir-3', 'dir-4', 'tr-2'], 'a2m4'),
         grammarNote: 'оңға (to the right), солға (to the left).',
         examples: [{ kz: 'Түзу жүріп, солға бұрылыңыз.', en: 'Go straight and turn left.', guide: 'tü-ZÜ jü-RIP, sol-GHA boo-ry-ly-NGYZ' }],
         speakingPrompt: 'Түзу жүріңіз.',
@@ -76,7 +82,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Present & Past Expressions',
         objectives: ['Contrast ongoing actions with past events', 'Use -ды/-ді/-ты/-ті'],
         explanation: 'Simple past adds -ды/-ді/-ты/-ті + personal ending: бардым (I went), көрдім (I saw).',
-        vocabIds: ['vb-1', 'vb-2', 'vb-5'],
+        vocabIds: withAll(['vb-1', 'vb-2', 'vb-5'], 'a2m5'),
         grammarNote: 'Кеше бардым (Yesterday I went).',
         examples: [{ kz: 'Кеше кітап оқыдым.', en: 'Yesterday I read a book.', guide: 'ke-SHE ki-TAHP o-qy-DYM' }],
         speakingPrompt: 'Мен кеше үйге бардым.',
@@ -90,7 +96,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Common Verbs',
         objectives: ['Use high-frequency verbs in context'],
         explanation: 'Master core verbs: бару, келу, оқу, жазу, сөйлеу.',
-        vocabIds: ['vb-1', 'vb-2', 'vb-3', 'vb-4', 'vb-5'],
+        vocabIds: withAll(['vb-1', 'vb-2', 'vb-3', 'vb-4', 'vb-5'], 'a2m6'),
         grammarNote: 'Dictionary infinitive ends in -у (оқу, жазу).',
         examples: [{ kz: 'Қазақша сөйлеймін.', en: 'I speak Kazakh.', guide: 'qah-zahq-SHA söy-ley-MIN' }],
         speakingPrompt: 'Мен қазақша сөйлеймін.',
@@ -104,7 +110,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Describing People & Objects',
         objectives: ['Use colours and common adjectives before nouns'],
         explanation: 'Kazakh adjectives come before nouns and never change for plural or gender.',
-        vocabIds: ['col-1', 'col-2', 'col-3', 'col-4', 'col-5'],
+        vocabIds: withAll(['col-1', 'col-2', 'col-3', 'col-4', 'col-5'], 'a2m7'),
         grammarNote: 'қызыл алма (red apple), қызыл алмалар (red apples).',
         examples: [{ kz: 'Көк аспан', en: 'Blue sky', guide: 'kök ahs-PAHN' }],
         speakingPrompt: 'Ақ үй, қызыл алма',
@@ -118,7 +124,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Making Plans',
         objectives: ['Suggest meeting up and talk about tomorrow'],
         explanation: 'Use "Ертең" (tomorrow) and "-айық/-ейік" (let’s...) to invite friends.',
-        vocabIds: ['dm-3', 'dm-4', 'em-1'],
+        vocabIds: withAll(['dm-3', 'dm-4', 'em-1'], 'a2m8'),
         grammarNote: 'Кездесейік! (Let’s meet!).',
         examples: [{ kz: 'Жұмада кездесейік!', en: 'Let’s meet on Friday!', guide: 'joo-mah-DA kez-de-se-YIK' }],
         speakingPrompt: 'Ертең кездесейік!',
@@ -132,7 +138,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'University Conversations',
         objectives: ['Talk about majors, classrooms, and homework'],
         explanation: 'Essential campus vocabulary for students studying in Kazakhstan.',
-        vocabIds: ['uni-1', 'uni-2', 'uni-3', 'uni-4'],
+        vocabIds: withAll(['uni-1', 'uni-2', 'uni-3', 'uni-4'], 'a2m9'),
         grammarNote: 'Университетте оқимын (I study at the university).',
         examples: [{ kz: 'Бүгін сабақ қызықты болды.', en: 'Today the class was interesting.', guide: 'bü-GIN sah-BAHQ qy-zyq-TY bol-DY' }],
         speakingPrompt: 'Мен университетте оқимын.',
@@ -146,7 +152,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Practical Dialogues',
         objectives: ['Handle transport, weather, and clinic conversations'],
         explanation: 'Review core A2 survival scenarios across town.',
-        vocabIds: ['tr-1', 'med-1', 'wt-1'],
+        vocabIds: withAll(['tr-1', 'med-1', 'wt-1'], 'a2m10'),
         grammarNote: 'Combine polite imperatives (-ңыз/-ңіз) with clear nouns.',
         examples: [{ kz: 'Дәрігерге бару керек.', en: 'Need to go to the doctor.', guide: 'dä-ri-ger-GE bah-ROO ke-REK' }],
         speakingPrompt: 'Бүгін ауа райы жақсы.',
@@ -159,7 +165,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
   {
     code: 'B1',
     title: 'Intermediate',
-    subtitle: 'Complex sentences, seven cases, verb aspects, postpositions, and storytelling.',
+    subtitle: '500+ words across 10 modules: complex sentences, seven cases, verb aspects, postpositions, and storytelling.',
     modules: [
       {
         id: 'b1-m1',
@@ -167,7 +173,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Complex Sentence Formation',
         objectives: ['Connect clauses with және, бірақ, өйткені, сондықтан'],
         explanation: 'Join full ideas using conjunctions: және (and), бірақ (but), өйткені (because), сондықтан (therefore).',
-        vocabIds: ['vb-4', 'wk-2'],
+        vocabIds: withAll(['vb-4', 'wk-2'], 'b1m1'),
         grammarNote: 'Өйткені introduces reasons smoothly in spoken and written Kazakh.',
         examples: [{ kz: 'Мен қазақша үйренемін, өйткені маған бұл тіл ұнайды.', en: 'I learn Kazakh because I like this language.', guide: 'men qah-zahq-SHA üy-re-ne-MIN, öyt-ke-NI mah-GHAN bool til oo-NY-dy' }],
         speakingPrompt: 'Маған қазақ тілі ұнайды.',
@@ -181,7 +187,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Kazakh Cases',
         objectives: ['Apply Ablative (-дан/-ден) and Dative (-ға/-ге) in real speech'],
         explanation: 'Case endings replace English prepositions and clarify movement, location, and ownership.',
-        vocabIds: ['hh-2', 'tr-1'],
+        vocabIds: withAll(['hh-2', 'tr-1'], 'b1m2'),
         grammarNote: 'Ablative (-дан/-ден) shows origin; Dative (-ға/-ге) shows destination.',
         examples: [{ kz: 'Астанадан Алматыға пойызбен келдім.', en: 'I came from Astana to Almaty by train.', guide: 'ahs-tah-nah-DAN ahl-mah-ty-GHA po-yyz-BEN kel-DIM' }],
         speakingPrompt: 'Мен үйден университетке автобуспен барамын.',
@@ -195,7 +201,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Verb Tenses & Aspects',
         objectives: ['Contrast habitual, progressive, and intentional future (-мақшы)'],
         explanation: 'Use -мақшы/-мекші for planned intentions: бармақшымын (I intend to go).',
-        vocabIds: ['vb-1', 'vb-3'],
+        vocabIds: withAll(['vb-1', 'vb-3'], 'b1m3'),
         grammarNote: 'оқып отырмын (reading right now) vs оқимын (read generally) vs оқымақшымын (plan to read).',
         examples: [{ kz: 'Келесі жылы Түркістанға бармақшымын.', en: 'Next year I plan to visit Turkistan.', guide: 'ke-le-SI jy-LY tür-kis-tahn-GHA bahr-mahq-SHY-myn' }],
         speakingPrompt: 'Мен қазақша сөйлеп отырмын.',
@@ -209,7 +215,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Postpositions',
         objectives: ['Use кейін (after), бұрын (before), туралы (about), үшін (for)'],
         explanation: 'Kazakh uses postpositions after nouns: сабақтан кейін (after class), кітап туралы (about the book).',
-        vocabIds: ['ex-1', 'uni-2'],
+        vocabIds: withAll(['ex-1', 'uni-2'], 'b1m4'),
         grammarNote: 'кейін and бұрын require Ablative (-дан/-тан) on the preceding noun.',
         examples: [{ kz: 'Сабақтан кейін кітапханаға барамын.', en: 'After class I go to the library.', guide: 'sah-bahq-TAN ke-YIN ki-tahp-khah-nah-GHA bah-RAH-myn' }],
         speakingPrompt: 'Сабақтан кейін кітапханаға барамын.',
@@ -223,7 +229,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Possessive Constructions',
         objectives: ['Combine Genitive (-ның/-нің) + Possessive (-ы/-і)'],
         explanation: 'Express "X of Y" using a two-part frame: Алматының ауа райы (Almaty’s weather).',
-        vocabIds: ['wt-1', 'fd-4'],
+        vocabIds: withAll(['wt-1', 'fd-4'], 'b1m5'),
         grammarNote: 'Noun1-ның/нің + Noun2-(с)ы/(с)і.',
         examples: [{ kz: 'Алматының алмасы өте дәмді.', en: 'Almaty’s apples are very delicious.', guide: 'ahl-mah-ty-NYNG ahl-mah-SY ö-TE däm-DI' }],
         speakingPrompt: 'Қаланың орталығы әдемі.',
@@ -237,7 +243,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Giving Opinions',
         objectives: ['Express views with "Менің ойымша" and "Меніңше"'],
         explanation: 'Frame polite opinions with Менің ойымша (in my opinion), Мен келісемін (I agree), and Меніңше (it seems to me).',
-        vocabIds: ['em-1', 'vb-4'],
+        vocabIds: withAll(['em-1', 'vb-4'], 'b1m6'),
         grammarNote: 'ой (thought) + ым (my) + ша = in my opinion.',
         examples: [{ kz: 'Менің ойымша, бұл өте пайдалы.', en: 'In my opinion, this is very useful.', guide: 'me-NING o-yym-SHA, bool ö-TE pay-dah-LY' }],
         speakingPrompt: 'Менің ойымша, қазақ тілі логикалық тіл.',
@@ -251,7 +257,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Telling Stories',
         objectives: ['Sequence events with содан кейін, алдымен, соңында'],
         explanation: 'Narrate past weekends and trips cleanly using sequence markers.',
-        vocabIds: ['vb-1', 'vb-2', 'dm-4'],
+        vocabIds: withAll(['vb-1', 'vb-2', 'dm-4'], 'b1m7'),
         grammarNote: 'Алдымен (first), содан кейін (then), соңында (in the end).',
         examples: [{ kz: 'Алдымен шай іштік, содан кейін тауға бардық.', en: 'First we drank tea, then we went to the mountains.', guide: 'ahl-dy-MEN shy ish-TIK, so-DAN ke-YIN tow-GHA bahr-DYQ' }],
         speakingPrompt: 'Содан кейін біз үйге қайттық.',
@@ -265,7 +271,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Listening Comprehension',
         objectives: ['Extract key details from spoken Kazakh announcements'],
         explanation: 'Focus on catching case endings and verb tenses at natural speed.',
-        vocabIds: ['tr-1', 'tr-2', 'tr-4'],
+        vocabIds: withAll(['tr-1', 'tr-2', 'tr-4'], 'b1m8'),
         grammarNote: 'Listen for time (сағат ...) and destination (-ға/-ге) at the end of clauses.',
         examples: [{ kz: 'Пойыз екінші жолдан жөнелтіледі.', en: 'The train departs from track two.', guide: 'po-YYZ ye-kin-SHI jol-DAN jö-nel-ti-le-DI' }],
         speakingPrompt: 'Келесі аялдама — Абай даңғылы.',
@@ -279,7 +285,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Real-Life Conversations',
         objectives: ['Respond smoothly in unscripted everyday dialogues'],
         explanation: 'Bridge textbook phrases with natural conversational fillers like "Әрине" (of course) and "Жақсы" (good/okay).',
-        vocabIds: ['ex-2', 'ex-4', 'sh-2'],
+        vocabIds: withAll(['ex-2', 'ex-4', 'sh-2'], 'b1m9'),
         grammarNote: 'Use -шы/-ші on imperatives for polite softening: айтыңызшы (please tell me).',
         examples: [{ kz: 'Қайталап айтыңызшы, өтінемін.', en: 'Could you please repeat that?', guide: 'qay-tah-LAHP ay-ty-NGYZ-shi, ö-ti-ne-MIN' }],
         speakingPrompt: 'Әрине, көмектесуге дайынмын!',
@@ -293,7 +299,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         title: 'Reading Short Texts',
         objectives: ['Read short cultural paragraphs in Kazakh Cyrillic'],
         explanation: 'Practice scanning short texts by spotting the subject first and the main verb at the end.',
-        vocabIds: ['wt-1', 'dm-5', 'fd-2'],
+        vocabIds: withAll(['wt-1', 'dm-5', 'fd-2'], 'b1m10'),
         grammarNote: 'Read Kazakh sentences from the final verb backward to unpack modifiers.',
         examples: [{ kz: 'Наурыз — көктем мен жаңару мерекесі.', en: 'Nauryz is a holiday of spring and renewal.', guide: 'now-RYZ — kök-TEM men jah-ngah-ROO me-re-ke-SI' }],
         speakingPrompt: 'Наурыз мерекесі құтты болсын!',
@@ -306,7 +312,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
   {
     code: 'B2',
     title: 'Upper Intermediate',
-    subtitle: 'Workplace fluency, verb voices, converbs, conditionals, idioms, Kazakh culture, and journalism.',
+    subtitle: '500+ words across 10 modules: workplace fluency, verb voices, converbs, conditionals, idioms, culture, and journalism.',
     modules: [
       {
         id: 'b2-m1',
@@ -315,7 +321,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Use common Kazakh idioms naturally', 'Conduct project and meeting updates'],
         explanation:
           'Kazakh expresses satisfaction and cooperation through idioms like "Көңілім толды" (I was pleased) alongside workplace vocabulary like келісімшарт (contract), жиналыс (meeting), and жоба (project).',
-        vocabIds: ['em-1', 'wk-4', 'wk-5', 'wk-6', 'prv-4'],
+        vocabIds: withAll(['em-1', 'wk-4', 'wk-5', 'wk-6', 'prv-4'], 'b2m1'),
         grammarNote: 'Passive/result framing: Жоба сәтті аяқталды (The project was completed successfully).',
         examples: [
           { kz: 'Жоба сәтті аяқталды.', en: 'The project was completed successfully.', guide: 'jo-BA sät-TI ah-yahq-tahl-DY' },
@@ -348,7 +354,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Build real and polite conditional sentences', 'Express wishes with "-са екен"'],
         explanation:
           'Attach -са/-се + short personal ending (-м, -ң, -ңыз, -қ/-к) to express "if / when". Add "екен" after -са/-се for polite wishes ("If only...").',
-        vocabIds: ['wk-1', 'vb-6', 'vb-7', 'ex-6'],
+        vocabIds: withAll(['wk-1', 'vb-6', 'vb-7', 'ex-6'], 'b2m2'),
         grammarNote: 'Егер уақытыңыз болса, талқылайық (If you have time, let’s discuss).',
         examples: [
           { kz: 'Уақытыңыз болса, осы мақаланы оқып шығыңыз.', en: 'If you have time, please read through this article.', guide: 'oo-ah-qy-ty-NGYZ bol-SA, o-SY mah-qah-lah-NY o-QYP shy-ghy-NGYZ' },
@@ -382,7 +388,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Chain multiple actions smoothly in one sentence', 'Use "-ғалы/-гелі" (since) and "-май/-мей" (without)'],
         explanation:
           'Instead of repeating tense suffixes, attach -ып/-іп/-п to earlier verbs and conjugate only the final verb: Дүкенге барып, нан алдым (I went to the shop and bought bread).',
-        vocabIds: ['hh-5', 'tr-5', 'tr-6', 'vb-8'],
+        vocabIds: withAll(['hh-5', 'tr-5', 'tr-6', 'vb-8'], 'b2m3'),
         grammarNote: 'Verb1-ып/іп + Verb2-tense-person carries tense from the final verb across the whole chain.',
         examples: [
           { kz: 'Әуежайға ерте барып, билетті тексердік.', en: 'We arrived at the airport early and checked the ticket.', guide: 'ä-we-jay-GHA yer-TE bah-RYP, bi-let-TI tek-ser-DIK' },
@@ -415,7 +421,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Contrast active, passive (-ыл/-іл/-н), and causative (-дыр/-дір/-т)', 'Understand official announcements'],
         explanation:
           'Kazakh builds passive and causative verbs directly with compact suffixes: ашылды (was opened), жарияланды (was announced), түсіндірді (explained / made understood).',
-        vocabIds: ['uni-5', 'uni-6', 'vb-8', 'wk-4'],
+        vocabIds: withAll(['uni-5', 'uni-6', 'vb-8', 'wk-4'], 'b2m4'),
         grammarNote: 'Passive subjects stay in Nominative; causative adds an extra participant.',
         examples: [
           { kz: 'Жаңа көрме кеше салтанатты түрде ашылды.', en: 'The new exhibition was solemnly opened yesterday.', guide: 'jah-NGA kör-ME ke-SHE sahl-tah-naht-TY tür-DE ah-shyl-DY' },
@@ -441,7 +447,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Discuss Kazakhstan’s landscapes, mountains, lakes, and ecology', 'Read nature articles'],
         explanation:
           'Explore geographic terms across Kazakhstan from the Saryarka steppe (Сарыарқа даласы) to the Alatau peaks (Алатау), Lake Burabai (Бурабай көлі), and nature reserves (қорық).',
-        vocabIds: ['nat-1', 'nat-2', 'nat-3', 'nat-4', 'nat-5', 'nat-6'],
+        vocabIds: withAll(['nat-1', 'nat-2', 'nat-3', 'nat-4', 'nat-5', 'nat-6'], 'b2m5'),
         grammarNote: 'Use superlative "ең" (most): Қазақстандағы ең үлкен өзендер (the largest rivers in Kazakhstan).',
         examples: [
           { kz: 'Ертіс — Қазақстандағы ең үлкен өзендердің бірі.', en: 'The Irtysh is one of the largest rivers in Kazakhstan.', guide: 'yer-TIS qah-zahq-stahn-dah-GHY yeng ül-KEN ö-zen-der-DING bi-RI' },
@@ -466,7 +472,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Discuss traditional hospitality, dombra music, yurts, and blessings', 'Use culturally appropriate wishes'],
         explanation:
           'Understanding traditions like дастарқан (feast table), домбыра (dombra), киіз үй (yurt), айтыс (poetic contest), and ақ бата (elder blessing) deepens every conversation in Kazakhstan.',
-        vocabIds: ['cul-1', 'cul-2', 'cul-3', 'cul-4', 'cul-5', 'cul-6'],
+        vocabIds: withAll(['cul-1', 'cul-2', 'cul-3', 'cul-4', 'cul-5', 'cul-6'], 'b2m6'),
         grammarNote: 'Traditional wishes often use imperative/optative "-сын/-сін": Жолыңыз болсын! (May your road be blessed!).',
         examples: [
           { kz: 'Наурыз мерекесінде алаңға киіз үй тігілді.', en: 'A yurt was pitched on the square for the Nauryz holiday.', guide: 'now-RYZ me-re-ke-sin-DE ah-lang-GHA ki-YIZ üy ti-gil-DI' },
@@ -491,7 +497,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Discuss apps, databases, cybersecurity, and AI in Kazakh', 'Use verbal nouns with "-у"'],
         explanation:
           'Modern Kazakh blends international tech borrowings with pure Kazakh compounds like жасанды интеллект (AI), деректер қоры (database), қауіпсіздік (security), and қолжетімді (accessible).',
-        vocabIds: ['tech-1', 'tech-2', 'tech-3', 'tech-4', 'tech-5', 'tech-6'],
+        vocabIds: withAll(['tech-1', 'tech-2', 'tech-3', 'tech-4', 'tech-5', 'tech-6'], 'b2m7'),
         grammarNote: 'Technical compound phrases follow Possessive framing: деректер қоры (store of data = database).',
         examples: [
           { kz: 'Бұл қосымша қазақ тілін үйренуді жеңілдетеді.', en: 'This app makes learning Kazakh easier.', guide: 'bool qo-sym-SHA qah-zahq ti-LIN üy-re-nü-DI je-ngil-de-te-DI' },
@@ -516,7 +522,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Recognize classic мақал-мәтелдер (proverbs)', 'Interpret metaphorical Kazakh expressions'],
         explanation:
           'Kazakh speakers frequently weave concise proverbs into conversation to give advice warmly without sounding blunt.',
-        vocabIds: ['prv-1', 'prv-2', 'prv-3', 'prv-4', 'prv-5'],
+        vocabIds: withAll(['prv-1', 'prv-2', 'prv-3', 'prv-4', 'prv-5'], 'b2m8'),
         grammarNote: 'Proverbs often use balanced rhythm and dropped verbs (e.g., Еңбек түбі — зейнет).',
         examples: [
           { kz: 'Көз қорқақ, қол батыр.', en: 'The eye is timid, the hand is brave.', guide: 'köz qor-QAHQ, qol bah-TYR' },
@@ -546,7 +552,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Read news leads using "-ған/-ген" participles', 'Spot passive headlines quickly'],
         explanation:
           'Kazakh news headlines pack time, place, and action cleanly before the final passive verb: "Астанада халықаралық форум өтті" (An international forum took place in Astana).',
-        vocabIds: ['soc-3', 'soc-4', 'wk-6', 'ex-7'],
+        vocabIds: withAll(['soc-3', 'soc-4', 'wk-6', 'ex-7'], 'b2m9'),
         grammarNote: 'News summaries rely heavily on "Осыған орай" (on this occasion) and "Өкінішке қарай" (unfortunately).',
         examples: [
           { kz: 'Тұрақты даму мәселелері жөніндегі кездесу сәтті өтті.', en: 'The meeting on sustainable development issues went successfully.', guide: 'too-rahq-TY dah-MOO mä-se-le-le-RI jö-nin-de-GI kez-de-SÜ sät-TI öt-TI' },
@@ -571,7 +577,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Combine conditionals, converbs, and idioms in extended speech', 'Prepare for C1 academic Kazakh'],
         explanation:
           'Review all B2 milestones: combine conditional clauses (-са/-се), converb chains (-ып/-іп), passive announcements, and rich cultural expressions.',
-        vocabIds: ['em-4', 'em-5', 'soc-1', 'med-5', 'res-4'],
+        vocabIds: withAll(['em-4', 'em-5', 'soc-1', 'med-5', 'res-4'], 'b2m10'),
         grammarNote: 'Stack converbs and conditionals smoothly: Уақытыңыз болса, кездесіп сөйлесейік.',
         examples: [
           { kz: 'Шеберлігіңіз бен табандылығыңыз зор мақтаныш сыйлайды.', en: 'Your skill and perseverance bring great pride.', guide: 'she-ber-li-gi-NGIZ ben tah-bahn-dy-ly-ghy-NGYZ zor mahq-tah-NYSH syy-LAY-dy' },
@@ -599,7 +605,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
   {
     code: 'C1',
     title: 'Advanced',
-    subtitle: 'Participles, evidentiality, formal rhetoric, literary nuance, debate, and academic Kazakh.',
+    subtitle: '500+ words across 10 modules: participles, evidentiality, formal rhetoric, literary nuance, debate, and academic Kazakh.',
     modules: [
       {
         id: 'c1-m1',
@@ -608,7 +614,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Articulate structured arguments in Kazakh', 'Build pre-nominal relative clauses (-ған/-ген, -атын/-етін)'],
         explanation:
           'Advanced Kazakh packs whole English relative clauses ("the article that I read yesterday") right before the noun using participles: "Мен кеше оқыған мақала".',
-        vocabIds: ['em-1', 'wk-1', 'uni-5'],
+        vocabIds: withAll(['em-1', 'wk-1', 'uni-5'], 'c1m1'),
         grammarNote: 'The relative modifier always precedes the head noun in Kazakh.',
         examples: [
           { kz: 'Мен кеше оқыған мақала өте маңызды.', en: 'The article that I read yesterday is very important.', guide: 'men ke-SHE o-qy-GHAN mah-qah-LA ö-TE mah-ngyz-DY' },
@@ -642,7 +648,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Contrast viewpoints formally using "Дегенмен", "Сонымен қатар"', 'Write polished formal essays'],
         explanation:
           'Connect complex paragraphs with formal discourse markers: "Сонымен қатар" (furthermore), "Дегенмен" (nevertheless), "Осыған байланысты" (in connection with this), and "Қорытындылай келе" (in conclusion).',
-        vocabIds: ['soc-1', 'soc-2', 'soc-5', 'soc-6'],
+        vocabIds: withAll(['soc-1', 'soc-2', 'soc-5', 'soc-6'], 'c1m2'),
         grammarNote: 'Pair formal connectors with impersonal or passive conclusions for academic register.',
         examples: [
           { kz: 'Дегенмен, бұл мәселені жан-жақты қарастыру қажет.', en: 'Nevertheless, this issue must be examined thoroughly.', guide: 'de-gen-MEN, bool mä-se-le-NI jahn-jahq-TY qah-rahs-ty-ROO qah-JET' },
@@ -667,7 +673,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Use "екен" to express discovery or indirect knowledge', 'Soften claims with "шығар" (probably) and "тәрізді" (appears)'],
         explanation:
           'Kazakh distinguishes firsthand certainty from newly discovered or inferred facts. Attach "екен" for "it turns out / apparently", and "шығар" for thoughtful probability ("most likely / probably").',
-        vocabIds: ['em-4', 'cul-5', 'ex-6'],
+        vocabIds: withAll(['em-4', 'cul-5', 'ex-6'], 'c1m3'),
         grammarNote: 'Clause + екен (newly realized) · Clause + болуы мүмкін / шығар (inferred probability).',
         examples: [
           { kz: 'Бұл мұражай өте көне екен!', en: 'It turns out this museum is very ancient!', guide: 'bool moo-rah-JAY ö-TE kö-NE ye-KEN' },
@@ -698,7 +704,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Quote and paraphrase speeches cleanly with "деп"', 'Use attribution phrases like "... айтуынша"'],
         explanation:
           'To report speech, thoughts, or goals, place the inner clause before "деп" followed by айтты (said), ойлаймын (I think), хабарлады (reported), or үміттенеміз (we hope).',
-        vocabIds: ['soc-2', 'vb-6', 'vb-8'],
+        vocabIds: withAll(['soc-2', 'vb-6', 'vb-8'], 'c1m4'),
         grammarNote: 'Зерттеушілердің айтуынша, ... (According to researchers, ...).',
         examples: [
           { kz: 'Сарапшылар бұл шешім тиімді болады деп санайды.', en: 'Experts believe that this decision will be effective.', guide: 'sah-rahp-shy-LAHR bool she-SHIM ti-yim-DI bo-LAH-dy dep sah-NAY-dy' },
@@ -728,7 +734,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Turn verbs into abstract noun phrases', 'Build high-register vocabulary with -лық/-лік/-дық/-дік/-тық/-тік'],
         explanation:
           'Nominalizers turn adjectives and verbs into formal concepts: қонақжай (hospitable) → қонақжайлылық (hospitality); қауіпсіз → қауіпсіздік (security); меңгеруіңіз (your mastering).',
-        vocabIds: ['tech-3', 'cul-1', 'soc-3', 'em-5'],
+        vocabIds: withAll(['tech-3', 'cul-1', 'soc-3', 'em-5'], 'c1m5'),
         grammarNote: 'Verb-у + possessive acts as the subject or object of a formal clause.',
         examples: [
           { kz: 'Оның уақытында келуі бәрімізді қуантты.', en: 'His/her arriving on time pleased all of us.', guide: 'o-NYNG oo-ah-qy-tyn-DA ke-lü-I bä-ri-miz-DI qoo-ahnt-TY' },
@@ -753,7 +759,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Appreciate prose and aphoristic wisdom from Abai and Kazakh classics', 'Identify figurative comparisons (-дай/-дей)'],
         explanation:
           'Kazakh literature values rhythmic balance, nature metaphors, and similes using -дай/-дей/-тай/-тей ("like / as"): "Оқу инемен құдық қазғандай" (Studying is like digging a well with a needle).',
-        vocabIds: ['prv-3', 'cul-3', 'cul-5', 'nat-1'],
+        vocabIds: withAll(['prv-3', 'cul-3', 'cul-5', 'nat-1'], 'c1m6'),
         grammarNote: 'Simile suffix -дай/-дей/-тай/-тей attaches to nouns and participles.',
         examples: [
           { kz: 'Тау суындай мөлдір тіл.', en: 'A language as crystal-clear as mountain water.', guide: 'tow soo-yn-DAY möl-DIR til' },
@@ -778,7 +784,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Propose compromises and evaluate risks formally', 'Run negotiations with diplomatic phrasing'],
         explanation:
           'Diplomatic Kazakh softens counterproposals using conditional clauses and respectful modal verbs: "Біздің тарапымыздан мынандай ұсыныс бар" (From our side there is the following proposal).',
-        vocabIds: ['wk-4', 'wk-5', 'wk-6', 'vb-7', 'sh-6'],
+        vocabIds: withAll(['wk-4', 'wk-5', 'wk-6', 'vb-7', 'sh-6'], 'c1m7'),
         grammarNote: 'Use "Біздің ойымызша, өзара тиімді шарт..." for win-win proposals.',
         examples: [
           { kz: 'Екі жаққа да тиімді келісімге келуге болады.', en: 'It is possible to reach an agreement beneficial to both sides.', guide: 'ye-KI jahq-QHA dah ti-yim-DI ke-li-sim-GE ke-lü-GE bo-LAH-dy' },
@@ -803,7 +809,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Present methodology, findings, and limitations in Kazakh', 'Use "бойынша", "нәтижесінде", "салыстырғанда"'],
         explanation:
           'Research discussions rely on "мәліметтер бойынша" (according to data), "салыстырғанда" (compared to), and "нәтижесінде" (as a result).',
-        vocabIds: ['uni-5', 'tech-2', 'soc-2', 'tech-1'],
+        vocabIds: withAll(['uni-5', 'tech-2', 'soc-2', 'tech-1'], 'c1m8'),
         grammarNote: 'X-пен салыстырғанда (when compared with X).',
         examples: [
           { kz: 'Өткен жылмен салыстырғанда көрсеткіштер айтарлықтай өсті.', en: 'Compared with last year, the indicators grew noticeably.', guide: 'öt-KEN jyl-MEN sah-lys-tyr-ghahn-DA kör-set-kish-TER ay-tahr-lyq-TAY ös-TI' },
@@ -828,7 +834,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Adapt tone seamlessly across friends, elders, and public speeches', 'Spot colloquial contractions vs written standards'],
         explanation:
           'Master speakers know when to switch from casual spoken forms (Жарайды, кеттік! — Alright, let’s head out!) to ceremonial or official register (Құрметті әріптестер, назарларыңызға рақмет!).',
-        vocabIds: ['gr-7', 'gr-8', 'cul-6', 'ex-7'],
+        vocabIds: withAll(['gr-7', 'gr-8', 'cul-6', 'ex-7'], 'c1m9'),
         grammarNote: 'Ceremonial speech honors elders and guests with pluralized polite forms (-ңыздар/-ңіздер).',
         examples: [
           { kz: 'Назарларыңызға көп рақмет!', en: 'Thank you very much for your attention!', guide: 'nah-zahr-lah-ry-ngyz-GHA köp rahq-MET' },
@@ -858,7 +864,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
         objectives: ['Deliver cohesive multi-sentence speeches on culture, tech, and society', 'Synthesize A1–C1 Kazakh grammar'],
         explanation:
           'Celebrate completing all 50 Qazaqsha modules! Combine relative participles, evidential nuance, formal connectors, and proverbs to communicate with confidence across Kazakhstan.',
-        vocabIds: ['cul-1', 'soc-4', 'prv-1', 'prv-5', 'tech-6'],
+        vocabIds: withAll(['cul-1', 'soc-4', 'prv-1', 'prv-5', 'tech-6'], 'c1m10'),
         grammarNote: 'Synthesize SOV clarity, harmony, cases, voices, participles, and discourse flow.',
         examples: [
           { kz: 'Тіл үйрену — халықтың жүрегіне апаратын ең төте жол.', en: 'Learning a language is the most direct path to the heart of a people.', guide: 'til üy-re-NÜ khah-lyq-TYNG jü-re-gi-NE ah-pah-rah-TYN yeng tö-TE jol' },

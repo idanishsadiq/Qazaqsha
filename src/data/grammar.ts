@@ -371,4 +371,130 @@ export const GRAMMAR_TOPICS: GrammarTopic[] = [
       },
     ],
   },
+  {
+    id: 'modals-obligation-permission',
+    level: 'A2',
+    title: 'Modals: Need, Permission & Intention (-у керек, -уға болады)',
+    summary: 'Express necessity, ability, polite permission, prohibition, and plans in everyday and clinical Kazakh.',
+    explanation:
+      'Kazakh uses infinitive (-у) plus helper words instead of English modal verbs. Use "-у керек / қажет" for "must / need to", "-уға болады" for "may / can", "-уға болмайды" for "must not / not allowed", and "-мақшы/-мекші" for personal intention ("intend to / plan to").',
+    pattern: 'Stem-у + керек (need to) · Stem-уға + болады / болмайды (may / must not) · Stem-мақшы + person (plan to)',
+    examples: [
+      { kz: 'Маған дәрігерге бару керек.', breakdown: 'Маған (to me) + бар-у (to go) + керек (necessary)', en: 'I need to see a doctor.' },
+      { kz: 'Бұл дәріні тамақтан кейін ішуге болады.', breakdown: 'іш-у-ге (Dative inf.) + болады (is allowed)', en: 'You may take this medicine after meals.' },
+      { kz: 'Ауруханада шулауға болмайды.', breakdown: 'шула-у-ға + болмайды (is prohibited)', en: 'You must not make noise in the hospital.' },
+    ],
+    mistake:
+      'English speakers often forget Dative "-ға/-ге" before "болады / болмайды" (*ішу болады is incorrect; use ішуге болады).',
+    quiz: [
+      {
+        type: 'mcq',
+        prompt: 'How do you politely say "May I ask a question?"',
+        options: [
+          'Сұрақ қоюға бола ма?',
+          'Сұрақ қою керек пе?',
+          'Сұрақ қойып жатырмын.',
+          'Сұрақ қою болмайды.',
+        ],
+        correct: 'Сұрақ қоюға бола ма?',
+        explanation: 'Infinitive + Dative (-уға) + "бола ма?" asks polite permission.',
+      },
+      {
+        type: 'mcq',
+        prompt: 'Which ending expresses personal intention ("I intend to study Kazakh")?',
+        options: ['-мақшымын', '-амын ба', '-дан кейін', '-уға болмайды'],
+        correct: '-мақшымын',
+        explanation: 'Stem + -мақшы/-мекші + personal ending expresses a planned intention.',
+      },
+    ],
+  },
+  {
+    id: 'comparison-gradation-nuance',
+    level: 'B1',
+    title: 'Comparison, Superlatives & Gradation (-дан/-ден, ең, анағұрлым)',
+    summary: 'Compare places, symptoms, and ideas accurately using Ablative case and degree modifiers.',
+    explanation:
+      'To compare two things in Kazakh, put the benchmark noun in Ablative case (-дан/-ден/-тан/-тен) and follow it with an adjective (often ending in -рақ/-рек/-ырақ/-ірек for "-er"). For superlatives, place "ең" right before the adjective. Add "сәл" (slightly) or "анағұрлым" (significantly) for precision.',
+    pattern: 'A, B-дан/ден + Adj(-рақ/-рек) · ең + Adj (most) · сәл + Adj (slightly) · анағұрлым + Adj (much more)',
+    examples: [
+      { kz: 'Астана қыста Алматыдан суығырақ.', breakdown: 'Алматы + дан (than Almaty) + суық + ырақ (colder)', en: 'Astana is colder than Almaty in winter.' },
+      { kz: 'Бүгін өзімді кешегіден анағұрлым жақсы сезінемін.', breakdown: 'кешегі + ден (than yesterday) + анағұрлым жақсы', en: 'Today I feel significantly better than yesterday.' },
+      { kz: 'Бұл — ең тиімді емдеу тәсілі.', breakdown: 'ең (most) + тиімді (effective)', en: 'This is the most effective treatment approach.' },
+    ],
+    mistake:
+      'Forgetting consonant voicing before "-ырақ/-ірек": "суық" becomes "суығырақ" (not *суықырақ) and "ұзақ" becomes "ұзағырақ".',
+    quiz: [
+      {
+        type: 'mcq',
+        prompt: 'Which sentence correctly says "Please speak slightly more slowly"?',
+        options: [
+          'Баяуырақ сөйлеңізші.',
+          'Ең баяу сөйледім.',
+          'Баяудан сөйлеңізші.',
+          'Баяу емес сөйлеңіз.',
+        ],
+        correct: 'Баяуырақ сөйлеңізші.',
+        explanation: 'Adding -ырақ to баяу produces the comparative adverb "more slowly".',
+      },
+    ],
+  },
+  {
+    id: 'concessive-causal-clauses',
+    level: 'B2',
+    title: 'Concessive, Causal & Purpose Clauses (-са да, -ғандықтан, -у үшін)',
+    summary: 'Express "even though", "because of", and "in order to" in compact, natural Kazakh.',
+    explanation:
+      'Instead of starting every clause with conjunctions, Kazakh packs logic onto the verb: "-са/-се да/де" means "even though / although"; "-ғанымен/-генімен" adds formal contrast ("despite the fact that"); "-ғандықтан/-гендіктен" means "because / since"; and "-у үшін" means "in order to".',
+    pattern: 'Stem-са да (even though) · Stem-ғанымен (despite) · Stem-ғандықтан (because) · Stem-у үшін (in order to)',
+    examples: [
+      { kz: 'Күн суық болса да, сабаққа уақытында келдім.', breakdown: 'бол-са да (even though it was cold)', en: 'Even though it was cold, I arrived to class on time.' },
+      { kz: 'Талдау нәтижесі қалыпты болғандықтан, емдеу жоспарын өзгертпедік.', breakdown: 'бол-ғандықтан (because it was normal)', en: 'Because the test result was normal, we did not change the treatment plan.' },
+      { kz: 'Сөздікті тез жаттау үшін қайталау режимін қолданыңыз.', breakdown: 'жатта-у үшін (in order to memorize)', en: 'Use review mode in order to memorize vocabulary quickly.' },
+    ],
+    mistake:
+      'Do not omit the space in "-са да" or attach "да" to the verb; the particle "да/де/та/те" is always a separate word after the conditional verb.',
+    quiz: [
+      {
+        type: 'mcq',
+        prompt: 'What does "Жаңбыр жауғандықтан, кездесуді ішке ауыстырдық" mean?',
+        options: [
+          'Even though it rained, we stayed outside.',
+          'Because it rained, we moved the meeting indoors.',
+          'In order to rain, we cancelled the meeting.',
+          'When it rains, we meet tomorrow.',
+        ],
+        correct: 'Because it rained, we moved the meeting indoors.',
+        explanation: '-ғандықтан marks a clear causal reason ("because / due to").',
+      },
+    ],
+  },
+  {
+    id: 'register-shift-politeness-pragmatics',
+    level: 'C1',
+    title: 'Register Shift, Academic Hedging & Pragmatic Politeness',
+    summary: 'Adapt smoothly between casual peer speech, respectful clinical dialogue, and formal scholarly writing.',
+    explanation:
+      'Fluent Kazakh requires matching tone to social context. In casual speech use "сен", "-шы/-ші", and contractions. In clinical or respectful settings use "Сіз", softened requests ("-саңыз екен", "айтып жібересіз бе?"), and reassurance. In academic writing hedge claims with "байқауға болады" (it can be observed), "болжауға негіз бар" (there is reason to suggest), and impersonal passive verbs.',
+    pattern: 'Casual: Қайталашы · Respectful/Clinical: Қайталап айта аласыз ба? · Academic: Зерттеу нәтижелерінен байқауға болады',
+    examples: [
+      { kz: 'Өтінемін, асықпай, нақтылап айтып берсеңіз екен.', breakdown: 'softened optative request (-сеңіз екен)', en: 'Please take your time and clarify if you could.' },
+      { kz: 'Алынған деректерден тілдік тәжірибенің маңызын байқауға болады.', breakdown: 'academic hedging (байқауға болады)', en: 'From the collected data, the importance of language practice can be observed.' },
+    ],
+    mistake:
+      'Using blunt imperative commands ("Айт!", "Көрсет!") with patients or professors sounds harsh; soften clinical requests with "-ыңызшы" or "-саңыз болады".',
+    quiz: [
+      {
+        type: 'mcq',
+        prompt: 'Which phrasing is most appropriate when speaking to a patient in a Kazakh clinic?',
+        options: [
+          'Терең тыныс ал!',
+          'Терең тыныс алыңызшы.',
+          'Тыныс алмай тұр.',
+          'Сен қазір тыныс ал.',
+        ],
+        correct: 'Терең тыныс алыңызшы.',
+        explanation: 'Using polite "-ыңыз" plus softening particle "-шы/-ші" conveys respect and calm reassurance.',
+      },
+    ],
+  },
 ];

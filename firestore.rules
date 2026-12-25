@@ -23,15 +23,22 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isTokenEmailVerified() {
+      return isSignedIn()
+        && 'email_verified' in request.auth.token
+        && request.auth.token.email_verified == true;
+    }
+
     function isGmailAccount() {
       return isSignedIn()
+        && 'email' in request.auth.token
         && request.auth.token.email is string
         && request.auth.token.email.lower().matches('^[^@\\s]+@(gmail|googlemail)\\.com$');
     }
 
     function isVerifiedGmail() {
       return isGmailAccount()
-        && request.auth.token.email_verified == true;
+        && isTokenEmailVerified();
     }
 
     function isOwner(userId) {
@@ -140,6 +147,7 @@ service cloud.firestore {
           'unlockedLevels',
           'unlockedCertificates',
           'membershipTier',
+          'referralCode',
           'isBlocked',
           'accountStatus',
           'role',
@@ -246,11 +254,64 @@ service cloud.firestore {
         && (!('unlockedLevels' in data) || isValidLevelList(data.unlockedLevels))
         && (!('unlockedCertificates' in data) || isValidLevelList(data.unlockedCertificates))
         && (!('membershipTier' in data) || data.membershipTier in ['free', 'go', 'plus', 'pro'])
+        && (!('referralCode' in data) || data.referralCode == null || (data.referralCode is string && data.referralCode.size() <= 40))
         && (!('isBlocked' in data) || data.isBlocked is bool)
         && (!('accountStatus' in data) || data.accountStatus in ['active', 'suspended'])
         && (!('role' in data) || data.role in ['student', 'admin'])
         && (!('blockedReason' in data) || data.blockedReason == null || (data.blockedReason is string && data.blockedReason.size() <= 300))
         && data.createdAt is timestamp;
+    }
+
+    function isValidReferralRedemption(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'learnerName',
+          'code',
+          'itemType',
+          'level',
+          'grantedTier',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'learnerName',
+          'code',
+          'itemType',
+          'level',
+          'grantedTier',
+          'createdAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 10 && data.email.size() <= 160
+        && data.email.lower() == request.auth.token.email.lower()
+        && data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 60
+        && data.code is string && data.code.size() >= 4 && data.code.size() <= 40 && data.code.upper() == 'KAZMSA67'
+        && data.itemType in ['level', 'plus', 'pro', 'certificate']
+        && data.level in ['A1', 'A2', 'B1', 'B2', 'C1']
+        && data.grantedTier in ['free', 'go', 'plus', 'pro']
+        && data.createdAt == request.time;
+    }
+
+    function isValidReferralUserUpgrade(data, prev) {
+      let changed = data.diff(prev).affectedKeys();
+      return changed.hasOnly([
+          'membershipTier',
+          'unlockedLevels',
+          'unlockedCertificates',
+          'referralCode',
+          'updatedAt'
+        ])
+        && data.referralCode is string
+        && data.referralCode.size() >= 4
+        && data.referralCode.size() <= 40
+        && data.referralCode.upper() == 'KAZMSA67'
+        && (!changed.hasAny(['membershipTier']) || data.membershipTier in ['free', 'go', 'plus', 'pro'])
+        && (!changed.hasAny(['unlockedLevels']) || isValidLevelList(data.unlockedLevels))
+        && (!changed.hasAny(['unlockedCertificates']) || isValidLevelList(data.unlockedCertificates))
+        && data.updatedAt == request.time;
     }
 
     function isValidAdminUserAccessUpdate(data) {
@@ -497,19 +558,683 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidSocialStudioItem(data, itemId) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'contentType',
+          'format',
+          'designTheme',
+          'pillar',
+          'status',
+          'platform',
+          'platforms',
+          'scheduledDate',
+          'scheduledTime',
+          'bestTime',
+          'dayNumber',
+          'hook',
+          'caption',
+          'hashtags',
+          'cta',
+          'altText',
+          'bilingualNote',
+          'suggestedVisuals',
+          'backgroundAssetUrl',
+          'captionVariations',
+          'slides',
+          'stories',
+          'reelScenes',
+          'quizData',
+          'animationConfig',
+          'qcChecklist',
+          'notes',
+          'isSeededDay',
+          'versionNumber',
+          'publishedAtMs',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'contentType',
+          'format',
+          'designTheme',
+          'pillar',
+          'status',
+          'platform',
+          'platforms',
+          'scheduledDate',
+          'scheduledTime',
+          'bestTime',
+          'dayNumber',
+          'hook',
+          'caption',
+          'hashtags',
+          'cta',
+          'altText',
+          'bilingualNote',
+          'suggestedVisuals',
+          'backgroundAssetUrl',
+          'captionVariations',
+          'slides',
+          'stories',
+          'reelScenes',
+          'quizData',
+          'animationConfig',
+          'qcChecklist',
+          'notes',
+          'isSeededDay',
+          'versionNumber',
+          'publishedAtMs',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string && data.id == itemId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.contentType in ['feed', 'carousel', 'story', 'reel', 'animation', 'quiz', 'campaign']
+        && data.format in ['square', 'portrait', 'landscape', 'carousel', 'profile', 'story', 'reel', 'animation', 'quiz']
+        && data.designTheme is string && data.designTheme.size() >= 1 && data.designTheme.size() <= 64
+        && data.pillar is string && data.pillar.size() >= 1 && data.pillar.size() <= 120
+        && data.status in ['draft', 'review', 'approved', 'scheduled', 'published', 'archived']
+        && data.platform in ['instagram', 'facebook', 'tiktok', 'youtube_shorts']
+        && data.platforms is list && data.platforms.size() <= 6
+        && data.scheduledDate is string && data.scheduledDate.size() <= 20
+        && data.scheduledTime is string && data.scheduledTime.size() <= 20
+        && data.bestTime is string && data.bestTime.size() <= 60
+        && data.dayNumber is int && data.dayNumber >= 0 && data.dayNumber <= 9999
+        && data.hook is string && data.hook.size() <= 500
+        && data.caption is string && data.caption.size() <= 4500
+        && data.hashtags is string && data.hashtags.size() <= 1500
+        && data.cta is string && data.cta.size() <= 400
+        && data.altText is string && data.altText.size() <= 800
+        && data.bilingualNote is string && data.bilingualNote.size() <= 1500
+        && data.suggestedVisuals is string && data.suggestedVisuals.size() <= 1000
+        && data.backgroundAssetUrl is string && data.backgroundAssetUrl.size() <= 600
+        && data.captionVariations is list && data.captionVariations.size() <= 6
+        && data.slides is list && data.slides.size() <= 15
+        && data.stories is list && data.stories.size() <= 10
+        && data.reelScenes is list && data.reelScenes.size() <= 16
+        && data.quizData is map && data.quizData.size() <= 20
+        && data.animationConfig is map && data.animationConfig.size() <= 20
+        && data.qcChecklist is map && data.qcChecklist.size() <= 20
+        && data.notes is string && data.notes.size() <= 1500
+        && data.isSeededDay is bool
+        && data.versionNumber is int && data.versionNumber >= 1 && data.versionNumber <= 10000
+        && data.publishedAtMs is int && data.publishedAtMs >= 0
+        && data.createdAtMs is int && data.createdAtMs > 0
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSocialStudioVersion(data, itemId, versionId) {
+      return data.keys().hasAll([
+          'versionId',
+          'itemId',
+          'versionNumber',
+          'summary',
+          'snapshot',
+          'savedByEmail',
+          'createdAtMs',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'versionId',
+          'itemId',
+          'versionNumber',
+          'summary',
+          'snapshot',
+          'savedByEmail',
+          'createdAtMs',
+          'createdAt'
+        ])
+        && data.versionId is string && data.versionId == versionId
+        && data.itemId is string && data.itemId == itemId
+        && data.versionNumber is int && data.versionNumber >= 1 && data.versionNumber <= 10000
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.snapshot is map && data.snapshot.size() <= 45
+        && data.savedByEmail is string && data.savedByEmail.size() >= 5 && data.savedByEmail.size() <= 160
+        && data.createdAtMs is int && data.createdAtMs > 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSocialStudioAsset(data, assetId) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'folder',
+          'category',
+          'mimeType',
+          'width',
+          'height',
+          'dataUrl',
+          'notes',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'folder',
+          'category',
+          'mimeType',
+          'width',
+          'height',
+          'dataUrl',
+          'notes',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string && data.id == assetId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.folder is string && data.folder.size() >= 1 && data.folder.size() <= 80
+        && data.category in ['logo', 'background', 'ornament', 'template', 'audio', 'upload']
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 80
+        && data.width is int && data.width >= 0 && data.width <= 8000
+        && data.height is int && data.height >= 0 && data.height <= 8000
+        && data.dataUrl is string && data.dataUrl.size() >= 1 && data.dataUrl.size() <= 650000
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAtMs is int && data.createdAtMs > 0
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSocialStudioMetric(data, metricId) {
+      return data.keys().hasAll([
+          'id',
+          'itemId',
+          'itemTitle',
+          'category',
+          'format',
+          'platform',
+          'dateLabel',
+          'reach',
+          'impressions',
+          'likes',
+          'comments',
+          'shares',
+          'saves',
+          'storyViews',
+          'storyInteractions',
+          'pollResponses',
+          'reelViews',
+          'avgWatchSeconds',
+          'profileVisits',
+          'followersGained',
+          'notes',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'itemId',
+          'itemTitle',
+          'category',
+          'format',
+          'platform',
+          'dateLabel',
+          'reach',
+          'impressions',
+          'likes',
+          'comments',
+          'shares',
+          'saves',
+          'storyViews',
+          'storyInteractions',
+          'pollResponses',
+          'reelViews',
+          'avgWatchSeconds',
+          'profileVisits',
+          'followersGained',
+          'notes',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string && data.id == metricId
+        && data.itemId is string && data.itemId.size() <= 128
+        && data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 240
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.format is string && data.format.size() >= 1 && data.format.size() <= 40
+        && data.platform in ['instagram', 'facebook', 'tiktok', 'youtube_shorts']
+        && data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 40
+        && data.reach is int && data.reach >= 0 && data.reach <= 100000000
+        && data.impressions is int && data.impressions >= 0 && data.impressions <= 100000000
+        && data.likes is int && data.likes >= 0 && data.likes <= 100000000
+        && data.comments is int && data.comments >= 0 && data.comments <= 100000000
+        && data.shares is int && data.shares >= 0 && data.shares <= 100000000
+        && data.saves is int && data.saves >= 0 && data.saves <= 100000000
+        && data.storyViews is int && data.storyViews >= 0 && data.storyViews <= 100000000
+        && data.storyInteractions is int && data.storyInteractions >= 0 && data.storyInteractions <= 100000000
+        && data.pollResponses is int && data.pollResponses >= 0 && data.pollResponses <= 100000000
+        && data.reelViews is int && data.reelViews >= 0 && data.reelViews <= 100000000
+        && data.avgWatchSeconds is number && data.avgWatchSeconds >= 0 && data.avgWatchSeconds <= 3600
+        && data.profileVisits is int && data.profileVisits >= 0 && data.profileVisits <= 100000000
+        && data.followersGained is int && data.followersGained >= 0 && data.followersGained <= 100000000
+        && data.notes is string && data.notes.size() <= 600
+        && data.createdAtMs is int && data.createdAtMs > 0
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCulturalEvent(data, eventId) {
+      return data.keys().hasAll([
+          'id',
+          'slug',
+          'title',
+          'titleKazakh',
+          'category',
+          'priorityClass',
+          'officialStatus',
+          'recurrenceType',
+          'month',
+          'day',
+          'summary',
+          'kazakhKeywords',
+          'observanceAuthority',
+          'statusNote',
+          'sources',
+          'isCustom',
+          'enabled',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'slug',
+          'title',
+          'titleKazakh',
+          'titleRussian',
+          'category',
+          'priorityClass',
+          'officialStatus',
+          'recurrenceType',
+          'month',
+          'day',
+          'durationDays',
+          'nthWeekday',
+          'movableDatesByYear',
+          'eventYear',
+          'summary',
+          'historicalContext',
+          'kazakhKeywords',
+          'observanceAuthority',
+          'statusNote',
+          'uncertainFields',
+          'sources',
+          'isCustom',
+          'enabled',
+          'leadTimeOverrideDays',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string && data.id == eventId
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 140
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 220
+        && data.titleKazakh is string && data.titleKazakh.size() <= 220
+        && (!('titleRussian' in data) || (data.titleRussian is string && data.titleRussian.size() <= 220))
+        && data.category in ['national_holiday', 'cultural_occasion', 'international_day', 'historical_anniversary', 'movable_religious']
+        && data.priorityClass in ['kazakhstan_national_priority', 'kazakh_cultural_literary', 'international_observance', 'historical_anniversary', 'movable_religious']
+        && data.officialStatus in ['official_national_holiday', 'official_public_holiday', 'official_professional_cultural_day', 'un_unesco_international_day', 'historical_anniversary_milestone', 'movable_religious_observance']
+        && data.recurrenceType in ['annual_fixed', 'annual_nth_weekday', 'movable_dates', 'one_time']
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && data.day is int && data.day >= 1 && data.day <= 31
+        && (!('durationDays' in data) || (data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 30))
+        && (!('eventYear' in data) || (data.eventYear is int && data.eventYear >= 1 && data.eventYear <= 3000))
+        && data.summary is string && data.summary.size() <= 1500
+        && data.kazakhKeywords is list && data.kazakhKeywords.size() <= 20
+        && data.observanceAuthority is string && data.observanceAuthority.size() <= 200
+        && data.statusNote is string && data.statusNote.size() <= 500
+        && data.sources is list && data.sources.size() <= 20
+        && data.isCustom is bool
+        && data.enabled is bool
+        && data.createdAtMs is int && data.createdAtMs > 0
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCulturalCarousel(data, carouselId) {
+      return data.keys().hasAll([
+          'id',
+          'eventId',
+          'eventSlug',
+          'eventYearKey',
+          'versionNumber',
+          'eventTitle',
+          'eventDateIso',
+          'targetYear',
+          'category',
+          'officialStatus',
+          'projectionStatus',
+          'languageMode',
+          'artStyle',
+          'status',
+          'slides',
+          'caption',
+          'hashtags',
+          'cta',
+          'altText',
+          'suggestedPublishDate',
+          'researchDossier',
+          'qcChecklist',
+          'notes',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'eventId',
+          'eventSlug',
+          'eventYearKey',
+          'versionNumber',
+          'eventTitle',
+          'eventDateIso',
+          'targetYear',
+          'anniversaryNumber',
+          'category',
+          'officialStatus',
+          'projectionStatus',
+          'languageMode',
+          'artStyle',
+          'status',
+          'slides',
+          'caption',
+          'hashtags',
+          'cta',
+          'altText',
+          'suggestedPublishDate',
+          'researchDossier',
+          'qcChecklist',
+          'notes',
+          'approvedByEmail',
+          'approvedAtMs',
+          'publishedAtMs',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string && data.id == carouselId
+        && data.eventId is string && data.eventId.size() >= 1 && data.eventId.size() <= 128
+        && data.eventSlug is string && data.eventSlug.size() >= 1 && data.eventSlug.size() <= 140
+        && data.eventYearKey is string && data.eventYearKey.size() >= 1 && data.eventYearKey.size() <= 150
+        && data.versionNumber is int && data.versionNumber >= 1 && data.versionNumber <= 1000
+        && data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 240
+        && data.eventDateIso is string && data.eventDateIso.size() <= 20
+        && data.targetYear is int && data.targetYear >= 2000 && data.targetYear <= 2200
+        && data.category in ['national_holiday', 'cultural_occasion', 'international_day', 'historical_anniversary', 'movable_religious']
+        && data.officialStatus in ['official_national_holiday', 'official_public_holiday', 'official_professional_cultural_day', 'un_unesco_international_day', 'historical_anniversary_milestone', 'movable_religious_observance']
+        && data.projectionStatus in ['confirmed', 'projected', 'requires_verification']
+        && data.languageMode in ['en', 'kk', 'ru', 'en_kk']
+        && data.artStyle in [
+          'heritage_editorial', 'minimal_gold_lineart', 'historical_archive',
+          'contemporary_cultural_mag', 'traditional_kazakh_ornament',
+          'modern_educational_infographic', 'elegant_typography',
+          'ivory_gold_heritage', 'navy_steppe_lineart', 'emerald_arch_lineart', 'archival_sepia_ink'
+        ]
+        && data.status in ['draft', 'awaiting_approval', 'approved', 'published', 'archived']
+        && data.slides is list && data.slides.size() >= 1 && data.slides.size() <= 12
+        && data.caption is string && data.caption.size() <= 4500
+        && data.hashtags is string && data.hashtags.size() <= 1500
+        && data.cta is string && data.cta.size() <= 400
+        && data.altText is string && data.altText.size() <= 1000
+        && data.suggestedPublishDate is string && data.suggestedPublishDate.size() <= 24
+        && data.researchDossier is map && data.researchDossier.size() <= 20
+        && data.qcChecklist is map && data.qcChecklist.size() <= 15
+        && data.notes is string && data.notes.size() <= 1500
+        && data.createdAtMs is int && data.createdAtMs > 0
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCulturalSlideArt(data, carouselId, slideId) {
+      return data.keys().hasAll([
+          'id',
+          'carouselId',
+          'slideId',
+          'imageDataUrl',
+          'artStatus',
+          'artModelUsed',
+          'artErrorMessage',
+          'artPrompt',
+          'artStyle',
+          'updatedAtMs',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'carouselId',
+          'slideId',
+          'imageDataUrl',
+          'artStatus',
+          'artModelUsed',
+          'artErrorMessage',
+          'artPrompt',
+          'artStyle',
+          'updatedAtMs',
+          'updatedAt'
+        ])
+        && data.id is string && data.id == slideId
+        && data.carouselId is string && data.carouselId == carouselId
+        && data.slideId is string && data.slideId == slideId
+        && data.imageDataUrl is string && data.imageDataUrl.size() <= 550000
+        && data.artStatus in ['pending', 'local_vector', 'curated_landmark', 'ai_generated', 'fallback_api_unavailable']
+        && data.artModelUsed is string && data.artModelUsed.size() <= 80
+        && data.artErrorMessage is string && data.artErrorMessage.size() <= 320
+        && data.artPrompt is string && data.artPrompt.size() <= 800
+        && data.artStyle in [
+          'heritage_editorial', 'minimal_gold_lineart', 'historical_archive',
+          'contemporary_cultural_mag', 'traditional_kazakh_ornament',
+          'modern_educational_infographic', 'elegant_typography',
+          'ivory_gold_heritage', 'navy_steppe_lineart', 'emerald_arch_lineart', 'archival_sepia_ink'
+        ]
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCulturalStudioSettings(data) {
+      return data.keys().hasAll([
+          'autoDetectEnabled',
+          'timezone',
+          'researchLeadDays',
+          'draftLeadDays',
+          'approvalLeadDays',
+          'finalizeLeadDays',
+          'defaultSlideCountMode',
+          'defaultSlideCount',
+          'defaultLanguageMode',
+          'defaultArtStyle',
+          'preventDuplicatesPerEventYear',
+          'requireAuthoritativeSources',
+          'strictKazakhCyrillic',
+          'updatedAtMs',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'autoDetectEnabled',
+          'timezone',
+          'researchLeadDays',
+          'draftLeadDays',
+          'approvalLeadDays',
+          'finalizeLeadDays',
+          'defaultSlideCountMode',
+          'defaultSlideCount',
+          'defaultLanguageMode',
+          'defaultArtStyle',
+          'preventDuplicatesPerEventYear',
+          'requireAuthoritativeSources',
+          'strictKazakhCyrillic',
+          'updatedAtMs',
+          'updatedAt'
+        ])
+        && data.autoDetectEnabled is bool
+        && data.timezone == 'Asia/Almaty'
+        && data.researchLeadDays is int && data.researchLeadDays >= 1 && data.researchLeadDays <= 90
+        && data.draftLeadDays is int && data.draftLeadDays >= 1 && data.draftLeadDays <= 60
+        && data.approvalLeadDays is int && data.approvalLeadDays >= 1 && data.approvalLeadDays <= 30
+        && data.finalizeLeadDays is int && data.finalizeLeadDays >= 0 && data.finalizeLeadDays <= 14
+        && data.defaultSlideCountMode in ['auto', 'fixed']
+        && data.defaultSlideCount is int && data.defaultSlideCount >= 5 && data.defaultSlideCount <= 10
+        && data.defaultLanguageMode in ['en', 'kk', 'ru', 'en_kk']
+        && data.defaultArtStyle in [
+          'heritage_editorial', 'minimal_gold_lineart', 'historical_archive',
+          'contemporary_cultural_mag', 'traditional_kazakh_ornament',
+          'modern_educational_infographic', 'elegant_typography',
+          'ivory_gold_heritage', 'navy_steppe_lineart', 'emerald_arch_lineart', 'archival_sepia_ink'
+        ]
+        && data.preventDuplicatesPerEventYear is bool
+        && data.requireAuthoritativeSources is bool
+        && data.strictKazakhCyrillic is bool
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && data.updatedAt is timestamp;
+    }
+
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && isOwner(adminId);
       allow list, write: if false;
     }
 
+    match /socialStudioItems/{itemId} {
+      allow get: if isValidId(itemId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(itemId)
+        && isAdmin()
+        && isValidSocialStudioItem(incoming(), itemId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId)
+        && isAdmin()
+        && isValidSocialStudioItem(incoming(), itemId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
+
+      match /versions/{versionId} {
+        allow get: if isValidId(itemId) && isValidId(versionId) && isAdmin();
+        allow list: if isValidId(itemId) && isAdmin();
+        allow create: if isValidId(itemId)
+          && isValidId(versionId)
+          && isAdmin()
+          && isValidSocialStudioVersion(incoming(), itemId, versionId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(itemId) && isValidId(versionId) && isAdmin();
+      }
+    }
+
+    match /socialStudioAssets/{assetId} {
+      allow get: if isValidId(assetId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(assetId)
+        && isAdmin()
+        && isValidSocialStudioAsset(incoming(), assetId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(assetId)
+        && isAdmin()
+        && isValidSocialStudioAsset(incoming(), assetId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(assetId) && isAdmin();
+    }
+
+    match /socialStudioAnalytics/{metricId} {
+      allow get: if isValidId(metricId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(metricId)
+        && isAdmin()
+        && isValidSocialStudioMetric(incoming(), metricId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(metricId)
+        && isAdmin()
+        && isValidSocialStudioMetric(incoming(), metricId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(metricId) && isAdmin();
+    }
+
+    match /culturalEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId)
+        && isAdmin()
+        && isValidCulturalEvent(incoming(), eventId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId)
+        && isAdmin()
+        && isValidCulturalEvent(incoming(), eventId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    match /culturalCarousels/{carouselId} {
+      allow get: if isValidId(carouselId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(carouselId)
+        && isAdmin()
+        && isValidCulturalCarousel(incoming(), carouselId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(carouselId)
+        && isAdmin()
+        && isValidCulturalCarousel(incoming(), carouselId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(carouselId) && isAdmin();
+
+      match /slideArt/{slideId} {
+        allow get: if isValidId(carouselId) && isValidId(slideId) && isAdmin();
+        allow list: if isValidId(carouselId) && isAdmin();
+        allow create, update: if isValidId(carouselId)
+          && isValidId(slideId)
+          && isAdmin()
+          && isValidCulturalSlideArt(incoming(), carouselId, slideId)
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(carouselId) && isValidId(slideId) && isAdmin();
+      }
+    }
+
     match /settings/{settingId} {
-      allow get: if isValidId(settingId) && settingId == 'payment' && isVerifiedGmail();
+      allow get: if isValidId(settingId)
+        && ((settingId == 'payment' && isVerifiedGmail())
+            || (settingId == 'culturalStudio' && isAdmin()));
       allow list: if false;
       allow create, update: if isValidId(settingId)
-        && settingId == 'payment'
         && isAdmin()
-        && isValidPaymentSettings(incoming())
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && ((settingId == 'payment' && isValidPaymentSettings(incoming()))
+            || (settingId == 'culturalStudio' && isValidCulturalStudioSettings(incoming())));
       allow delete: if false;
     }
 
@@ -539,6 +1264,16 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
       allow delete: if false;
+    }
+
+    match /referralRedemptions/{redemptionId} {
+      allow get: if isValidId(redemptionId) && (isAdmin() || (isVerifiedGmail() && existing().uid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedGmail() && existing().uid == request.auth.uid);
+      allow create: if isValidId(redemptionId)
+        && isVerifiedGmail()
+        && isValidReferralRedemption(incoming())
+        && userExistsAndNotBlocked(request.auth.uid);
+      allow update, delete: if false;
     }
 
     match /certificates/{certId} {
@@ -601,7 +1336,7 @@ service cloud.firestore {
           (isGmailAccount()
             && request.auth.uid == userId
             && incoming().email.lower() == request.auth.token.email.lower()
-            && (incoming().email.lower() != 'idanishsadiq@gmail.com' || request.auth.token.email_verified == true)
+            && (incoming().email.lower() != 'idanishsadiq@gmail.com' || isTokenEmailVerified())
             && incoming().lastSenderRole == 'system'
             && incoming().messageCount == 1
             && incoming().unreadByAdmin == true
@@ -657,6 +1392,20 @@ service cloud.firestore {
                 && incoming().lastSenderRole == 'learner'
                 && incoming().unreadByAdmin == true
                 && incoming().messageCount >= existing().messageCount)
+              ||
+              (incoming().diff(existing()).affectedKeys().hasOnly([
+                  'learnerName',
+                  'phoneNumber',
+                  'signupNotice',
+                  'lastMessageText',
+                  'lastSenderRole',
+                  'unreadByAdmin',
+                  'messageCount',
+                  'updatedAt'
+                ])
+                && incoming().lastSenderRole == 'system'
+                && incoming().unreadByAdmin == true
+                && incoming().messageCount >= existing().messageCount)
             ))
         );
 
@@ -688,7 +1437,13 @@ service cloud.firestore {
               && messageId == 'msg_signup'
               && incoming().senderUid == request.auth.uid
               && incoming().senderRole == 'system'
-              && (request.auth.token.email.lower() != 'idanishsadiq@gmail.com' || request.auth.token.email_verified == true))
+              && (request.auth.token.email.lower() != 'idanishsadiq@gmail.com' || isTokenEmailVerified()))
+            ||
+            (isOwner(userId)
+              && userExistsAndNotBlocked(userId)
+              && messageId == 'msg_verified'
+              && incoming().senderUid == request.auth.uid
+              && incoming().senderRole == 'system')
           );
 
         allow update, delete: if false;
@@ -711,8 +1466,8 @@ service cloud.firestore {
             && request.auth.uid == userId
             && incoming().uid == request.auth.uid
             && incoming().email.lower() == request.auth.token.email.lower()
-            && (incoming().email.lower() != 'idanishsadiq@gmail.com' || request.auth.token.email_verified == true)
-            && (!('emailVerified' in incoming()) || incoming().emailVerified == (request.auth.token.email_verified == true))
+            && (incoming().email.lower() != 'idanishsadiq@gmail.com' || isTokenEmailVerified())
+            && (!('emailVerified' in incoming()) || incoming().emailVerified == null || incoming().emailVerified == false || isTokenEmailVerified())
             && (!('unlockedLevels' in incoming()) || incoming().unlockedLevels.size() == 0)
             && (!('unlockedCertificates' in incoming()) || incoming().unlockedCertificates.size() == 0)
             && (!('membershipTier' in incoming()) || incoming().membershipTier == 'free')
@@ -746,7 +1501,7 @@ service cloud.firestore {
             && (isAdmin()
                 || ((!('isBlocked' in existing()) || existing().isBlocked != true)
                     && (!('accountStatus' in existing()) || existing().accountStatus != 'suspended')))
-            && (!('emailVerified' in incoming()) || incoming().emailVerified == (request.auth.token.email_verified == true))
+            && (!('emailVerified' in incoming()) || incoming().emailVerified == null || incoming().emailVerified == false || isTokenEmailVerified())
             && (!incoming().diff(existing()).affectedKeys().hasAny(['lastLoginAt']) || incoming().lastLoginAt == request.time)
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'phoneNumber',
@@ -785,6 +1540,10 @@ service cloud.firestore {
               'avgHelpfulness',
               'updatedAt'
             ]))
+          ||
+          (isOwner(userId)
+            && userExistsAndNotBlocked(userId)
+            && isValidReferralUserUpgrade(incoming(), existing()))
         );
 
       allow delete: if false;

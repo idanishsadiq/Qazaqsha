@@ -1,10 +1,16 @@
 <!--
-  Qazaqsha — Official Branded Email Verification Template
-  Subject: Verify Your Email Address | Welcome to Qazaqsha
-  Sender Name: Qazaqsha
-  Placeholders:
-    - {{DISPLAY_NAME}}       Learner's display name (fallback: Learner)
-    - {{VERIFICATION_LINK}}  Firebase Auth genuine verification action link (%LINK%)
+  Qazaqsha — Official Email Verification Template
+  Application Name: Qazaqsha
+  Sender Display Name: Qazaqsha Team
+  Website: https://qazaqsha.ai.studio
+  Subject: Welcome to Qazaqsha – Verify Your Email Address
+
+  Firebase Console Setup (Authentication > Templates > Email address verification):
+    1. Set Public-facing name (Project settings > General): Qazaqsha
+    2. Set Sender name: Qazaqsha Team
+    3. Set Reply-to email: hello.qazaqsha@gmail.com (or your custom domain inbox)
+    4. Set Subject: Welcome to Qazaqsha – Verify Your Email Address
+    5. Use Firebase placeholders %DISPLAY_NAME% and %LINK% (or SMTP provider with this HTML).
 -->
 <!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
@@ -12,14 +18,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <title>Verify Your Email Address | Welcome to Qazaqsha</title>
+    <title>Welcome to Qazaqsha – Verify Your Email Address</title>
   </head>
   <body
-    style="margin:0;padding:0;background-color:#F5F5F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#1F2937;-webkit-font-smoothing:antialiased;"
+    style="margin:0;padding:0;background-color:#0B0F0E;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#F1F5F4;-webkit-font-smoothing:antialiased;"
   >
-    <!-- Preheader text (hidden) -->
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">
-      Verify your email address to activate your Qazaqsha account and start learning Kazakh.
+      Welcome to Qazaqsha! Verify your email address to activate your account.
     </div>
 
     <table
@@ -28,7 +33,7 @@
       cellpadding="0"
       cellspacing="0"
       border="0"
-      style="background-color:#F5F5F0;padding:32px 16px;"
+      style="background-color:#0B0F0E;padding:32px 16px;"
     >
       <tr>
         <td align="center">
@@ -38,122 +43,93 @@
             cellpadding="0"
             cellspacing="0"
             border="0"
-            style="max-width:600px;background-color:#FFFFFF;border:1px solid #E2DDD0;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(23,63,53,0.08);"
+            style="max-width:560px;background-color:#121716;border:1px solid #22302C;border-radius:16px;overflow:hidden;"
           >
-            <!-- Forest Green & Heritage Gold Header -->
+            <!-- Top Brand Header -->
             <tr>
-              <td
-                align="center"
-                style="background-color:#173F35;padding:34px 32px 28px 32px;border-bottom:3px solid #9B7845;"
-              >
+              <td align="center" style="padding:36px 32px 12px 32px;">
                 <div
-                  style="display:inline-block;background-color:#FFFFFF;border:2px solid #9B7845;border-radius:12px;padding:8px 14px;margin-bottom:14px;"
+                  style="display:inline-block;width:44px;height:44px;line-height:44px;border-radius:12px;background-color:#0F2B26;border:1px solid #16A37A;text-align:center;font-size:22px;color:#22C55E;margin-bottom:14px;"
                 >
-                  <img
-                    src="https://qazaqsha.ai.studio/assets/aistudio/IMG_8881_9f9f677e.PNG"
-                    alt="Qazaqsha"
-                    width="48"
-                    height="30"
-                    style="display:block;border:0;outline:none;text-decoration:none;height:auto;"
-                  />
+                  &#9993;
                 </div>
-                <div
-                  style="font-size:28px;line-height:1.2;font-weight:800;letter-spacing:0.04em;color:#FFFFFF;font-family:Georgia,'Times New Roman',serif;"
+                <h1
+                  style="margin:0;font-size:26px;line-height:1.25;font-weight:800;color:#FFFFFF;letter-spacing:-0.01em;"
                 >
-                  Qazaqsha
-                </div>
-                <div
-                  style="margin-top:8px;font-size:13px;line-height:1.4;color:#E7D8BE;letter-spacing:0.03em;"
-                >
-                  Your Gateway to the Kazakh Language.
-                </div>
+                  Welcome to Qazaqsha!
+                </h1>
+                <p style="margin:8px 0 0 0;font-size:14px;line-height:1.4;color:#9CA3AF;">
+                  Verify your email address
+                </p>
               </td>
             </tr>
 
             <!-- Main Content -->
             <tr>
-              <td style="padding:36px 32px 32px 32px;background-color:#FFFFFF;">
-                <p style="margin:0 0 12px 0;font-size:15px;line-height:1.5;font-weight:600;color:#9B7845;">
-                  Сәлеметсіз бе, {{DISPLAY_NAME}}!
+              <td style="padding:20px 32px 28px 32px;">
+                <p style="margin:0 0 18px 0;font-size:16px;line-height:1.6;color:#F3F4F6;">
+                  Hello, %DISPLAY_NAME%!
                 </p>
 
-                <h1
-                  style="margin:0 0 18px 0;font-size:26px;line-height:1.25;font-weight:700;color:#173F35;font-family:Georgia,'Times New Roman',serif;"
-                >
-                  Welcome to Qazaqsha!
-                </h1>
-
-                <p style="margin:0 0 16px 0;font-size:16px;line-height:1.65;color:#2D3748;">
-                  Thank you for joining Qazaqsha. Your journey towards discovering, learning, and mastering the Kazakh language begins here.
+                <p style="margin:0 0 18px 0;font-size:16px;line-height:1.6;color:#E5E7EB;">
+                  Thank you for joining Qazaqsha. We&rsquo;re excited to have you as part of our growing community.
                 </p>
 
-                <p style="margin:0 0 28px 0;font-size:16px;line-height:1.65;color:#2D3748;">
-                  To activate your student account and synchronize your learning progress across devices, please verify your email address by clicking the button below.
+                <p style="margin:0 0 26px 0;font-size:16px;line-height:1.6;color:#E5E7EB;">
+                  Please follow the link below to verify your email address and activate your account.
                 </p>
 
                 <!-- Primary CTA Button -->
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                   <tr>
-                    <td align="center" style="padding:4px 0 28px 0;">
+                    <td align="center" style="padding:4px 0 26px 0;">
                       <a
-                        href="{{VERIFICATION_LINK}}"
+                        href="%LINK%"
                         target="_blank"
                         rel="noopener noreferrer"
-                        style="display:inline-block;background-color:#173F35;color:#FFFFFF;font-size:14px;font-weight:700;letter-spacing:0.08em;text-decoration:none;padding:15px 34px;border-radius:10px;border:2px solid #9B7845;"
+                        style="display:block;width:100%;box-sizing:border-box;background-color:#0F8A7B;color:#FFFFFF;font-size:15px;font-weight:700;text-align:center;text-decoration:none;padding:15px 24px;border-radius:10px;"
                       >
-                        VERIFY MY EMAIL
+                        Verify my email address
                       </a>
                     </td>
                   </tr>
                 </table>
 
-                <!-- Ivory Fallback & Security Notice -->
-                <table
-                  role="presentation"
-                  width="100%"
-                  cellpadding="0"
-                  cellspacing="0"
-                  border="0"
-                  style="background-color:#F5F5F0;border:1px solid #E2DDD0;border-radius:10px;"
-                >
-                  <tr>
-                    <td style="padding:16px 18px;font-size:13px;line-height:1.55;color:#374151;">
-                      <div style="font-weight:700;color:#173F35;margin-bottom:6px;">
-                        Security Notice
-                      </div>
-                      If the button above does not open automatically, copy and paste this official verification link into your browser:
-                      <div style="margin-top:8px;word-break:break-all;font-size:12px;color:#173F35;">
-                        <a href="{{VERIFICATION_LINK}}" style="color:#173F35;text-decoration:underline;">
-                          {{VERIFICATION_LINK}}
-                        </a>
-                      </div>
-                      <div style="margin-top:10px;font-size:12px;color:#4B5563;">
-                        This verification link expires automatically for your account protection. Qazaqsha will never ask for your password by email. If you did not create a Qazaqsha account, you may safely ignore this message.
-                      </div>
-                    </td>
-                  </tr>
-                </table>
+                <p style="margin:0 0 18px 0;font-size:14px;line-height:1.6;color:#D1D5DB;">
+                  If you did not create an account with Qazaqsha, you can safely ignore this email.
+                </p>
+
+                <p style="margin:0 0 8px 0;font-size:15px;line-height:1.5;color:#E5E7EB;">
+                  Warm regards,
+                </p>
+                <p style="margin:0;font-size:15px;line-height:1.5;font-weight:700;color:#FFFFFF;">
+                  The Qazaqsha Team
+                </p>
               </td>
             </tr>
 
-            <!-- Footer -->
+            <!-- Divider & Footer -->
             <tr>
-              <td
-                align="center"
-                style="background-color:#F5F5F0;padding:26px 32px 30px 32px;border-top:1px solid #E2DDD0;"
-              >
-                <p
-                  style="margin:0 0 14px 0;font-size:14px;line-height:1.5;font-weight:600;color:#173F35;font-family:Georgia,'Times New Roman',serif;"
-                >
-                  Learn the language. Discover the culture. Connect with Kazakhstan.
+              <td style="padding:0 32px;">
+                <div style="border-top:1px solid #24302D;font-size:0;line-height:0;">&nbsp;</div>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:22px 32px 30px 32px;">
+                <p style="margin:0 0 8px 0;font-size:13px;line-height:1.5;color:#B8C2BF;">
+                  Qazaqsha &middot; Learn. Connect. Belong.
                 </p>
-                <p style="margin:0 0 4px 0;font-size:13px;line-height:1.5;font-weight:700;color:#1F2937;">
-                  Team Qazaqsha
+                <p style="margin:0 0 10px 0;font-size:13px;line-height:1.5;">
+                  <a
+                    href="https://qazaqsha.ai.studio"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style="color:#5EEAD4;text-decoration:none;"
+                  >
+                    qazaqsha.ai.studio
+                  </a>
                 </p>
-                <p style="margin:0 0 10px 0;font-size:12px;line-height:1.5;color:#9B7845;">
-                  Your Gateway to the Kazakh Language · https://qazaqsha.ai.studio/
-                </p>
-                <p style="margin:0;font-size:11px;line-height:1.5;color:#6B7280;">
+                <p style="margin:0;font-size:11px;line-height:1.5;color:#7C8A86;">
                   &copy; 2026 Qazaqsha. All rights reserved.
                 </p>
               </td>

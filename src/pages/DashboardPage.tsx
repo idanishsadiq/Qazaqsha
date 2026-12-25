@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   EmailAuthProvider,
   reauthenticateWithCredential,
   signOut,
   updatePassword,
+  updateProfile,
 } from 'firebase/auth';
 import {
   Flame,
@@ -69,13 +70,23 @@ export function DashboardPage({
   onNavigate: (page: NavDestination, opts?: { lessonId?: string; level?: LevelCode }) => void;
   paymentRequests?: PaymentRequest[];
   paymentSettings?: PaymentSettings;
-  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode) => void;
+  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode, referralCode?: string) => void;
   onOpenVerify?: (certId: string) => void;
   onOpenAuth?: () => void;
 }) {
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(userState.learnerName || 'Learner');
   const [phoneInput, setPhoneInput] = useState(userState.phoneNumber || '');
+
+  useEffect(() => {
+    if (!editingName) {
+      setNameInput(userState.learnerName || 'Learner');
+    }
+  }, [userState.learnerName, editingName]);
+
+  useEffect(() => {
+    setPhoneInput(userState.phoneNumber || '');
+  }, [userState.phoneNumber]);
   const [phoneSavedMsg, setPhoneSavedMsg] = useState('');
   const [phoneError, setPhoneError] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -118,10 +129,15 @@ export function DashboardPage({
 
   const saveName = (e: FormEvent) => {
     e.preventDefault();
+    const cleanName = nameInput.trim().slice(0, 60) || 'Learner';
     updateUserState((prev) => ({
       ...prev,
-      learnerName: nameInput.trim() || 'Learner',
+      learnerName: cleanName,
     }));
+    if (auth.currentUser) {
+      void updateProfile(auth.currentUser, { displayName: cleanName }).catch(() => undefined);
+    }
+    setNameInput(cleanName);
     setEditingName(false);
   };
 
@@ -239,13 +255,13 @@ export function DashboardPage({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setPlacementOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#0F2447] font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#0F2447] font-semibold text-xs transition-colors whitespace-normal sm:whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Compass className="w-4 h-4 text-teal-600" />
+            <Compass className="w-4 h-4 text-teal-600 shrink-0" />
             <span>
               {userState.placementLevel
                 ? `Placement: ${userState.placementLevel} (${userState.placementScore}%)`
@@ -262,14 +278,14 @@ export function DashboardPage({
                 ? onOpenPayment('level', recommended.levelCode)
                 : onNavigate('courses')
             }
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#0F2447] hover:bg-[#1E4D8C] text-white font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0F2447] hover:bg-[#1E4D8C] text-white font-semibold text-sm transition-colors whitespace-normal sm:whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>
               {recommendedAccessible
                 ? 'Continue Learning'
                 : `Enroll Level ${recommended.levelCode} (${LEVEL_PRICE_KZT.toLocaleString('en-US')} ₸)`}
             </span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </button>
         </div>
       </div>
@@ -439,19 +455,19 @@ export function DashboardPage({
               Total time: {userState.totalMinutes} min
             </span>
           </div>
-          <div className="grid grid-cols-7 gap-3 items-end h-40 pt-4">
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-3 items-end h-40 pt-4">
             {(userState.weeklyActivity || []).map((day) => {
               const heightPct = Math.max(8, Math.round((day.minutes / maxWeekly) * 100));
               return (
-                <div key={day.date} className="flex flex-col items-center gap-2 h-full justify-end">
-                  <span className="text-xs font-semibold text-slate-600 tabular-nums">{day.minutes}m</span>
+                <div key={day.date} className="flex flex-col items-center gap-1.5 sm:gap-2 h-full justify-end min-w-0">
+                  <span className="text-[10px] sm:text-xs font-semibold text-slate-600 tabular-nums">{day.minutes}m</span>
                   <div className="w-full max-w-10 rounded-t-lg bg-slate-100 flex items-end h-28 overflow-hidden">
                     <div
                       className="w-full bg-gradient-to-t from-[#1E4D8C] to-teal-500 rounded-t-lg transition-all"
                       style={{ height: `${heightPct}%` }}
                     />
                   </div>
-                  <span className="text-xs font-medium text-slate-600">{day.label}</span>
+                  <span className="text-[10px] sm:text-xs font-medium text-slate-600 truncate">{day.label}</span>
                 </div>
               );
             })}
@@ -510,14 +526,14 @@ export function DashboardPage({
           <button
             type="button"
             onClick={() => setPreviewCertLevel((cur) => (cur ? null : 'A1'))}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2447] hover:bg-[#1E4D8C] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-lg bg-[#0F2447] hover:bg-[#1E4D8C] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
           >
             <Eye className="w-3.5 h-3.5" />
             <span>{previewCertLevel ? 'Hide Certificate Preview' : 'Show Certificate Demo'}</span>
           </button>
         </div>
 
-        <div className="grid sm:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {COURSE_LEVELS.map((lvl) => {
             const done = lvl.modules.filter((m) =>
               userState.completedLessons.includes(m.id)
@@ -746,18 +762,18 @@ export function DashboardPage({
             <Phone className="w-3.5 h-3.5 text-teal-600" />
             <span>Phone Number (Optional Profile Detail)</span>
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="tel"
               value={phoneInput}
               onChange={(e) => setPhoneInput(e.target.value)}
               placeholder="e.g., +7 701 123 4567"
               maxLength={24}
-              className="flex-1 min-w-[220px] rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-mono-data focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className="min-w-0 w-full sm:w-auto sm:flex-1 rounded-lg border border-slate-300 px-3.5 py-2.5 sm:py-2 text-xs font-mono-data focus:outline-none focus:ring-2 focus:ring-teal-500"
             />
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-0 w-full sm:w-auto px-4 py-2 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 cursor-pointer whitespace-nowrap"
             >
               Save Phone Number
             </button>

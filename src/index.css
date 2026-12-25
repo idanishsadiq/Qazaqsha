@@ -4,6 +4,15 @@
   html {
     font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    overflow-x: clip;
+    min-height: 100dvh;
   }
 
   h1, h2, h3, .font-display {
@@ -11,14 +20,67 @@
     text-wrap: balance;
   }
 
+  /* High-contrast dual-ring focus visible across both light cream/white and dark emerald/navy surfaces */
+  :is(a, button, input, select, textarea, summary, [role="switch"], [tabindex]):focus-visible {
+    outline: 2.5px solid #C4A063;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(16, 41, 34, 0.28);
+  }
+
+  main[tabindex="-1"]:focus {
+    outline: none;
+  }
+
   .font-mono-data {
     font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
+  }
+
+  .font-certificate-serif {
+    font-family: 'Cormorant Garamond', 'Noto Serif', Georgia, 'Times New Roman', serif;
+  }
+
+  .font-pitch-serif {
+    font-family: 'Fraunces', 'Cormorant Garamond', Georgia, serif;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+
+  .font-pitch-sans {
+    font-family: 'Manrope', 'DM Sans', system-ui, sans-serif;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Skip-to-content link revealed immediately on keyboard Tab focus */
+.skip-link {
+  position: fixed;
+  top: -120px;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.65rem 1rem;
+  border-radius: 0.75rem;
+  background-color: #102922;
+  color: #F5F5F0;
+  border: 1.5px solid #C4A063;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  box-shadow: 0 10px 25px rgba(16, 41, 34, 0.25);
+  transition: top 140ms ease-out;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 1rem;
 }
 
 /* Subtle traditional Kazakh geometric oyu-örnek inspired hairline motif */
@@ -30,9 +92,75 @@
   background-position: center;
 }
 
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  header,
+  footer,
+  nav,
+  .skip-link {
+    display: none !important;
+  }
+  body[data-printing-certificate='true'] * {
+    visibility: hidden !important;
+  }
+  body[data-printing-certificate='true'] .qazaqsha-certificate-print-shell,
+  body[data-printing-certificate='true'] .qazaqsha-certificate-print-shell * {
+    visibility: visible !important;
+  }
+  body[data-printing-certificate='true'] .qazaqsha-certificate-print-shell {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+  body[data-printing-certificate='true'] .qazaqsha-certificate-scale-host {
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body[data-printing-certificate='true'] .qazaqsha-certificate-scale-inner {
+    width: 100% !important;
+    transform: none !important;
+  }
+  body[data-printing-pitch='true'] .pitch-no-print {
+    display: none !important;
+  }
+  body[data-printing-pitch='true'] .qazaqsha-pitch-print-shell {
+    display: block !important;
+  }
+  body[data-printing-pitch='true'] .qazaqsha-pitch-print-slide {
+    page-break-after: always !important;
+    break-after: page !important;
+    width: 100vw !important;
+    height: 100vh !important;
+  }
+  body[data-printing-pitch='true'] .qazaqsha-pitch-print-slide:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  html {
+    scroll-behavior: auto;
   }
 }

@@ -120,7 +120,7 @@ export function LearnerMessageDrawer({
       <button
         type="button"
         onClick={onOpenAdminInbox}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#0F2447] hover:bg-[#1E4D8C] text-white text-xs font-bold shadow-lg border border-white/15 cursor-pointer transition-colors"
+        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3.5 md:bottom-5 md:right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#0F2447] hover:bg-[#1E4D8C] text-white text-xs font-bold shadow-lg border border-white/15 cursor-pointer transition-colors"
       >
         <ShieldCheck className="w-4 h-4 text-teal-300" />
         <span>Admin Message Box</span>
@@ -134,10 +134,11 @@ export function LearnerMessageDrawer({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#0F2447] hover:bg-[#1E4D8C] text-white text-xs font-bold shadow-lg border border-white/15 cursor-pointer transition-colors"
+          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3.5 md:bottom-5 md:right-5 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 md:px-4 md:py-3 rounded-xl bg-[#0F2447] hover:bg-[#1E4D8C] text-white text-xs font-bold shadow-lg border border-white/15 cursor-pointer transition-colors"
         >
           <MessageSquare className="w-4 h-4 text-teal-300" />
-          <span>Messages &amp; Help</span>
+          <span className="hidden sm:inline">Messages &amp; Help</span>
+          <span className="sm:hidden">Help</span>
           {thread?.unreadByUser && (
             <span className="px-1.5 py-0.5 rounded bg-teal-400 text-[#0F2447] text-[10px] font-extrabold uppercase">
               New
@@ -150,7 +151,7 @@ export function LearnerMessageDrawer({
         <div
           role="dialog"
           aria-label="Qazaqsha Support & Updates Chat"
-          className="fixed bottom-4 right-4 z-50 w-[min(410px,calc(100vw-2rem))] rounded-2xl bg-white border border-slate-200 shadow-2xl flex flex-col max-h-[min(580px,calc(100vh-2.5rem))] overflow-hidden"
+          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 md:bottom-4 md:right-4 z-50 w-[min(410px,calc(100vw-1.5rem))] rounded-2xl bg-white border border-slate-200 shadow-2xl flex flex-col max-h-[min(580px,calc(100dvh-7.5rem))] md:max-h-[min(580px,calc(100dvh-2.5rem))] overflow-hidden"
         >
           {/* Header */}
           <div className="px-4 py-3.5 bg-[#0F2447] text-white flex items-center justify-between gap-3">

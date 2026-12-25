@@ -162,17 +162,53 @@ export async function sendQazaqshaPasswordResetEmail(email: string): Promise<voi
   await sendPasswordResetEmail(auth, cleanEmail);
 }
 
+export async function refreshCurrentUserVerification(): Promise<{
+  verified: boolean;
+  email: string;
+  displayName: string;
+}> {
+  const current = auth.currentUser;
+  if (!current) {
+    return { verified: false, email: '', displayName: '' };
+  }
+  await current.reload();
+  if (current.emailVerified) {
+    await current.getIdToken(true);
+  }
+  return {
+    verified: Boolean(current.emailVerified),
+    email: current.email || '',
+    displayName: current.displayName || '',
+  };
+}
+
 export async function verifyEmailActionCode(oobCode: string): Promise<{
   email: string;
+  alreadyVerified: boolean;
 }> {
-  const info = await checkActionCode(auth, oobCode);
-  const email = info.data.email || '';
-  await applyActionCode(auth, oobCode);
-  if (auth.currentUser) {
-    await auth.currentUser.reload();
-    await auth.currentUser.getIdToken(true);
+  try {
+    const info = await checkActionCode(auth, oobCode);
+    const email = info.data.email || '';
+    await applyActionCode(auth, oobCode);
+    if (auth.currentUser) {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+    }
+    return { email: email || auth.currentUser?.email || '', alreadyVerified: false };
+  } catch (err) {
+    const code = getAuthErrorCode(err);
+    if (
+      (code === 'auth/expired-action-code' || code === 'auth/invalid-action-code') &&
+      auth.currentUser
+    ) {
+      await auth.currentUser.reload().catch(() => undefined);
+      if (auth.currentUser.emailVerified) {
+        await auth.currentUser.getIdToken(true).catch(() => undefined);
+        return { email: auth.currentUser.email || '', alreadyVerified: true };
+      }
+    }
+    throw err;
   }
-  return { email };
 }
 
 export async function validatePasswordResetActionCode(oobCode: string): Promise<string> {
@@ -185,3 +221,4 @@ export async function completePasswordResetAction(
 ): Promise<void> {
   await confirmPasswordReset(auth, oobCode, newPassword);
 }
+

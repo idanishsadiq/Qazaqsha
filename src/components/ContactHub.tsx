@@ -22,6 +22,19 @@ export function InstagramGlyph({ className = 'w-4 h-4' }: { className?: string }
   );
 }
 
+export function XGlyph({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+}
+
 export function ContactHub({
   paymentSettings,
   compact = false,
@@ -31,7 +44,7 @@ export function ContactHub({
   compact?: boolean;
   onOpenUnlock?: () => void;
 }) {
-  const [copiedField, setCopiedField] = useState<'kaspi' | 'email' | 'instagram' | ''>('');
+  const [copiedField, setCopiedField] = useState<'kaspi' | 'email' | 'instagram' | 'twitter' | ''>('');
 
   const kaspiNumber =
     paymentSettings?.kaspiPhoneOrLink?.trim() || QAZAQSHA_CONTACT.kaspiNumber;
@@ -41,8 +54,12 @@ export function ContactHub({
   const instagram =
     paymentSettings?.instagramHandle?.trim() || QAZAQSHA_CONTACT.instagram;
   const igUsername = instagram.replace(/^@/, '');
+  const twitter = QAZAQSHA_CONTACT.twitter;
 
-  const copyValue = async (field: 'kaspi' | 'email' | 'instagram', value: string) => {
+  const copyValue = async (
+    field: 'kaspi' | 'email' | 'instagram' | 'twitter',
+    value: string
+  ) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedField(field);
@@ -65,7 +82,7 @@ export function ContactHub({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
           <div className="text-xs font-medium text-teal-700">
-            Direct Support &amp; Kaspi Verification · {email} · {instagram}
+            Direct Support &amp; Kaspi Verification · {email} · {instagram} · X {twitter}
           </div>
           <h2
             className={`${
@@ -78,7 +95,7 @@ export function ContactHub({
             Send level ({LEVEL_PRICE_KZT.toLocaleString('en-US')} ₸) or certificate (
             {CERTIFICATE_PRICE_KZT.toLocaleString('en-US')} ₸) payments directly via Kaspi to{' '}
             <strong className="font-mono-data text-[#0F2447]">{kaspiNumber}</strong>, or reach us
-            anytime on Mail or Instagram for receipt verification and help.
+            anytime on Mail, Instagram, or X ({twitter}) for receipt verification and help.
           </p>
         </div>
 
@@ -94,7 +111,7 @@ export function ContactHub({
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Card 1: Kaspi Payment Number */}
         <div className="rounded-xl bg-[#0F2447] text-white p-5 flex flex-col justify-between gap-4">
           <div className="space-y-2">
@@ -213,6 +230,50 @@ export function ContactHub({
                 <Copy className="w-3.5 h-3.5" />
               )}
               <span>{copiedField === 'instagram' ? 'Copied' : 'Copy'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Card 4: X (Twitter) Interface */}
+        <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs text-[#0F2447] font-semibold">
+              <span className="inline-flex items-center gap-1.5">
+                <XGlyph className="w-4 h-4" />
+                <span>X (Twitter)</span>
+              </span>
+              <span>Updates &amp; Threads</span>
+            </div>
+            <div className="text-sm sm:text-base font-bold font-mono-data text-[#0F2447]">
+              {twitter}
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Follow daily Kazakh phrases, pronunciation notes, and Qazaqsha announcements on X.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200">
+            <a
+              href={QAZAQSHA_CONTACT.twitterUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2447] hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              <XGlyph className="w-3.5 h-3.5" />
+              <span>Open X</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <button
+              type="button"
+              onClick={() => void copyValue('twitter', twitter)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {copiedField === 'twitter' ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              <span>{copiedField === 'twitter' ? 'Copied' : 'Copy'}</span>
             </button>
           </div>
         </div>

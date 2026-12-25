@@ -1,10 +1,56 @@
 import type { VocabWord } from '../types';
 import { A1_VOCAB_PART_1 } from './a1VocabPart1';
 import { A1_VOCAB_PART_2 } from './a1VocabPart2';
+import { A2_VOCAB_PART_1 } from './a2VocabPart1';
+import { A2_VOCAB_PART_2 } from './a2VocabPart2';
+import { B1_VOCAB_PART_1 } from './b1VocabPart1';
+import { B1_VOCAB_PART_2 } from './b1VocabPart2';
+import { B2_VOCAB_PART_1 } from './b2VocabPart1';
+import { B2_VOCAB_PART_2 } from './b2VocabPart2';
+import { C1_VOCAB_PART_1 } from './c1VocabPart1';
+import { C1_VOCAB_PART_2 } from './c1VocabPart2';
+import { THEMATIC_GEOGRAPHY_VOCAB } from './thematicGeography';
+import { THEMATIC_CRAFTS_VOCAB } from './thematicCrafts';
+import { THEMATIC_FLORA_FAUNA_VOCAB } from './thematicFloraFauna';
+import { THEMATIC_PROFESSIONAL_VOCAB } from './thematicProfessional';
+
+export {
+  THEMATIC_GEOGRAPHY_VOCAB,
+  THEMATIC_CRAFTS_VOCAB,
+  THEMATIC_FLORA_FAUNA_VOCAB,
+  THEMATIC_PROFESSIONAL_VOCAB,
+};
+
+export const THEMATIC_VOCABULARY: VocabWord[] = [
+  ...THEMATIC_GEOGRAPHY_VOCAB,
+  ...THEMATIC_CRAFTS_VOCAB,
+  ...THEMATIC_FLORA_FAUNA_VOCAB,
+  ...THEMATIC_PROFESSIONAL_VOCAB,
+];
 
 export const A1_EXPANSION_VOCABULARY: VocabWord[] = [
   ...A1_VOCAB_PART_1,
   ...A1_VOCAB_PART_2,
+];
+
+export const A2_VOCABULARY: VocabWord[] = [
+  ...A2_VOCAB_PART_1,
+  ...A2_VOCAB_PART_2,
+];
+
+export const B1_VOCABULARY: VocabWord[] = [
+  ...B1_VOCAB_PART_1,
+  ...B1_VOCAB_PART_2,
+];
+
+export const B2_VOCABULARY: VocabWord[] = [
+  ...B2_VOCAB_PART_1,
+  ...B2_VOCAB_PART_2,
+];
+
+export const C1_VOCABULARY: VocabWord[] = [
+  ...C1_VOCAB_PART_1,
+  ...C1_VOCAB_PART_2,
 ];
 
 export const VOCAB_CATEGORIES: string[] = [
@@ -12,6 +58,50 @@ export const VOCAB_CATEGORIES: string[] = [
   'A1 Alphabet Words',
   'A1 Pronouns & Descriptions',
   'A1 Places & City',
+  'A2 Daily Routine',
+  'A2 Time & Dates',
+  'A2 Shopping & Prices',
+  'A2 Locations & Directions',
+  'A2 Present & Past',
+  'A2 Common Verbs',
+  'A2 Descriptions',
+  'A2 Making Plans',
+  'A2 University',
+  'A2 Practical Dialogues',
+  'B1 Complex Sentences',
+  'B1 Kazakh Cases',
+  'B1 Verb Aspects',
+  'B1 Postpositions',
+  'B1 Possessives',
+  'B1 Opinions',
+  'B1 Storytelling',
+  'B1 Listening',
+  'B1 Conversations',
+  'B1 Reading Texts',
+  'B2 Workplace & Idioms',
+  'B2 Conditionals',
+  'B2 Converbs & Actions',
+  'B2 Verb Voices',
+  'B2 Geography & Nature',
+  'B2 Culture & Traditions',
+  'B2 Technology',
+  'B2 Proverbs & Wisdom',
+  'B2 Current Affairs',
+  'B2 Synthesis & Ethics',
+  'C1 Rhetoric & Participles',
+  'C1 Debate & Connectors',
+  'C1 Evidentiality & Nuance',
+  'C1 Reported Speech',
+  'C1 Abstract Concepts',
+  'C1 Literary Kazakh',
+  'C1 Executive Business',
+  'C1 Academic Research',
+  'C1 Register Shifting',
+  'C1 Capstone Mastery',
+  'Regional Geography of Kazakhstan',
+  'Traditional Kazakh Crafts',
+  'Steppe Flora & Fauna',
+  'Modern Professional Terminology',
   'Greetings and Introductions',
   'Numbers',
   'Days and Months',
@@ -241,10 +331,57 @@ const BASE_VOCABULARY: VocabWord[] = [
   { id: 'prv-3', category: 'Proverbs and Idioms', kz: 'Оқу инемен құдық қазғандай', en: 'Learning is like digging a well with a needle', translit: 'Oqu inemen qūdyq qazğanday', guide: 'o-QOO i-ne-MEN qoo-DYQ qahz-ghahn-DAY', syllables: 'О-қу и-не-мен құ-дық қаз-ған-дай', exampleKz: 'Абай айтқандай, оқу инемен құдық қазғандай.', exampleEn: 'As Abai said, learning requires steady patience.' },
   { id: 'prv-4', category: 'Proverbs and Idioms', kz: 'Көңілім толды', en: 'I am pleased / satisfied (idiom)', translit: 'Köñilim toldy', guide: 'kö-ngi-LIM tol-DY', syllables: 'Кө-ңі-лім тол-ды', exampleKz: 'Студенттердің жауабына көңілім толды.', exampleEn: 'I was very pleased with the students’ answers.' },
   { id: 'prv-5', category: 'Proverbs and Idioms', kz: 'Бірлік болмай, тірлік болмас', en: 'Without unity, there is no progress', translit: 'Birlik bolmay, tirlik bolmas', guide: 'bir-LIK bol-MAY, tir-LIK bol-MAHS', syllables: 'Бір-лік бол-май, тір-лік бол-мас', exampleKz: 'Командада бірлік болмай, тірлік болмас.', exampleEn: 'Without unity in a team, nothing thrives.' },
+
+  // 26. Medical & Clinical Exchange Expansion (KazNMU / International Medical Students)
+  { id: 'med-6', category: 'Medical and Hospital Vocabulary', kz: 'Науқас', en: 'Patient', translit: 'Nauqas', guide: 'now-QAHS', syllables: 'Нау-қас', exampleKz: 'Науқастың жағдайы қазір тұрақты.', exampleEn: 'The patient’s condition is stable now.' },
+  { id: 'med-7', category: 'Medical and Hospital Vocabulary', kz: 'Қан қысымы', en: 'Blood pressure', translit: 'Qan qysymy', guide: 'qahn qy-sy-MY', syllables: 'Қан қы-сы-мы', exampleKz: 'Қан қысымыңызды өлшеп көрейік.', exampleEn: 'Let’s measure your blood pressure.' },
+  { id: 'med-8', category: 'Medical and Hospital Vocabulary', kz: 'Тамыр соғысы', en: 'Pulse / Heart rate', translit: 'Tamyr soğısy', guide: 'tah-MYR so-ghy-SY', syllables: 'Та-мыр со-ғы-сы', exampleKz: 'Тамыр соғысы минутына жетпіс екі рет.', exampleEn: 'The pulse rate is seventy-two beats per minute.' },
+  { id: 'med-9', category: 'Medical and Hospital Vocabulary', kz: 'Дене қызуы', en: 'Body temperature / Fever', translit: 'Dene qyzuy', guide: 'de-NE qy-zoo-Y', syllables: 'Де-не қы-зу-ы', exampleKz: 'Кештен бері дене қызуыңыз көтерілді ме?', exampleEn: 'Has your temperature risen since last evening?' },
+  { id: 'med-10', category: 'Medical and Hospital Vocabulary', kz: 'Дәріге аллергия', en: 'Medication allergy', translit: 'Därige allergiya', guide: 'dä-ri-GE ahl-ler-GI-ya', syllables: 'Дә-рі-ге ал-лер-ги-я', exampleKz: 'Сіздің қандай да бір дәріге аллергияңыз бар ма?', exampleEn: 'Do you have an allergy to any medication?' },
+  { id: 'med-11', category: 'Medical and Hospital Vocabulary', kz: 'Қай жеріңіз ауырады?', en: 'Where does it hurt? (polite)', translit: 'Qay jeriñiz auyrady?', guide: 'qay je-ri-NGIZ ow-y-RAH-dy', syllables: 'Қай же-рі-ңіз ау-ы-ра-ды', exampleKz: 'Айтыңызшы, нақты қай жеріңіз ауырады?', exampleEn: 'Please tell me exactly where it hurts.' },
+  { id: 'med-12', category: 'Medical and Hospital Vocabulary', kz: 'Кеуде тұсының ауруы', en: 'Chest pain', translit: 'Keude tūsynyñ auruı', guide: 'kew-DE too-sy-NYNG ow-roo-Y', syllables: 'Кеу-де тұ-сы-ның ау-ру-ы', exampleKz: 'Кеуде тұсының ауруы қашан басталды?', exampleEn: 'When did the chest pain begin?' },
+  { id: 'med-13', category: 'Medical and Hospital Vocabulary', kz: 'Тыныс алу қиындығы', en: 'Shortness of breath', translit: 'Tynys alu qiyndyğı', guide: 'ty-NYS ah-LOO qi-yn-dy-GHY', syllables: 'Ты-ныс а-лу қи-ын-ды-ғы', exampleKz: 'Баспалдақпен көтерілгенде тыныс алу қиындығы бола ма?', exampleEn: 'Do you feel shortness of breath when climbing stairs?' },
+  { id: 'med-14', category: 'Medical and Hospital Vocabulary', kz: 'Бас айналу', en: 'Dizziness', translit: 'Bas aynalu', guide: 'bahs ay-nah-LOO', syllables: 'Бас ай-на-лу', exampleKz: 'Таңертең тұрғанда бас айналу байқалады.', exampleEn: 'Dizziness is noticed when standing up in the morning.' },
+  { id: 'med-15', category: 'Medical and Hospital Vocabulary', kz: 'Жүрек айну', en: 'Nausea', translit: 'Jürek aynu', guide: 'jü-REK ay-NOO', syllables: 'Жү-рек ай-ну', exampleKz: 'Тамақтан кейін жүрек айну мазалай ма?', exampleEn: 'Does nausea bother you after meals?' },
+  { id: 'med-16', category: 'Medical and Hospital Vocabulary', kz: 'Сырттай қарап тексеру', en: 'Physical examination', translit: 'Syrttay qarap tekseru', guide: 'syrt-TAY qah-RAHP tek-se-RÜ', syllables: 'Сырт-тай қа-рап тек-се-ру', exampleKz: 'Қазір сізді сырттай қарап тексеремін.', exampleEn: 'Now I will perform a physical examination.' },
+  { id: 'med-17', category: 'Medical and Hospital Vocabulary', kz: 'Қан талдауы', en: 'Blood test', translit: 'Qan taldauy', guide: 'qahn tahl-dow-Y', syllables: 'Қан тал-дау-ы', exampleKz: 'Ертең таңертең ашқарынға қан талдауын тапсырыңыз.', exampleEn: 'Please give a blood test tomorrow morning on an empty stomach.' },
+  { id: 'med-18', category: 'Medical and Hospital Vocabulary', kz: 'Дәрі рецепті', en: 'Prescription', translit: 'Däri retsepti', guide: 'dä-RI re-TSEP-ti', syllables: 'Дә-рі ре-цеп-ті', exampleKz: 'Бұл дәрі дәріханада тек дәрі рецептімен беріледі.', exampleEn: 'This medicine is dispensed at the pharmacy by prescription only.' },
+  { id: 'med-19', category: 'Medical and Hospital Vocabulary', kz: 'Палата / Бөлімше', en: 'Hospital ward / Department', translit: 'Palata / Bölimshe', guide: 'pah-LAH-ta / bö-lim-SHE', syllables: 'Па-ла-та / Бө-лім-ше', exampleKz: 'Біз терапия бөлімшесіндегі бесінші палатадамыз.', exampleEn: 'We are in ward five of the internal medicine department.' },
+  { id: 'med-20', category: 'Medical and Hospital Vocabulary', kz: 'Ауырсыну деңгейі', en: 'Pain scale / Pain level', translit: 'Auyrsynu deñgeyi', guide: 'ow-yr-sy-NOO deng-ge-YI', syllables: 'Ау-ыр-сы-ну дең-ге-йі', exampleKz: 'Бірден онға дейін ауырсыну деңгейіңіз қанша?', exampleEn: 'From one to ten, what is your pain level?' },
+  { id: 'med-21', category: 'Medical and Hospital Vocabulary', kz: 'Терең тыныс алыңыз', en: 'Take a deep breath (polite)', translit: 'Tereñ tynys alyñyz', guide: 'te-RENG ty-NYS ah-ly-NGYZ', syllables: 'Те-рең ты-ныс а-лы-ңыз', exampleKz: 'Өкпеңізді тыңдауым үшін терең тыныс алыңыз.', exampleEn: 'Please take a deep breath so I can listen to your lungs.' },
+  { id: 'med-22', category: 'Medical and Hospital Vocabulary', kz: 'Екпе / Вакцинация', en: 'Vaccination', translit: 'Ekpe / Vaktsinatsiya', guide: 'yek-PE / vahk-tsi-NAH-tsi-ya', syllables: 'Ек-пе / Вак-ци-на-ци-я', exampleKz: 'Тұмауға қарсы екпені емханада салдыруға болады.', exampleEn: 'You can get the flu vaccination at the clinic.' },
+  { id: 'med-23', category: 'Medical and Hospital Vocabulary', kz: 'Емхана', en: 'Outpatient clinic / Polyclinic', translit: 'Emhana', guide: 'yem-khah-NA', syllables: 'Ем-ха-на', exampleKz: 'Студенттік емхана университеттің жанында.', exampleEn: 'The student clinic is near the university.' },
+
+  // 27. A2–C1 Academic, Professional & Discourse Depth
+  { id: 'uni-7', category: 'University and Education', kz: 'Тәжірибе алмасу', en: 'Academic exchange / Practicum', translit: 'Täjiribe almasu', guide: 'tä-ji-ri-BE ahl-mah-SOO', syllables: 'Тә-жі-ри-бе ал-ма-су', exampleKz: 'Тәжірибе алмасу бағдарламасы бізге мол мүмкіндік береді.', exampleEn: 'The exchange program gives us many opportunities.' },
+  { id: 'uni-8', category: 'University and Education', kz: 'Клиникалық практика', en: 'Clinical rotation / practice', translit: 'Klinikalyq praktika', guide: 'kli-ni-kah-LYQ prahk-ti-KA', syllables: 'Кли-ни-ка-лық прак-ти-ка', exampleKz: 'Келесі аптада клиникалық практикамыз басталады.', exampleEn: 'Our clinical rotation starts next week.' },
+  { id: 'uni-9', category: 'University and Education', kz: 'Дәріс', en: 'Lecture', translit: 'Däris', guide: 'dä-RIS', syllables: 'Дә-ріс', exampleKz: 'Профессордың дәрісі өте мазмұнды өтті.', exampleEn: 'The professor’s lecture was very informative.' },
+  { id: 'uni-10', category: 'University and Education', kz: 'Ғылыми жетекші', en: 'Research supervisor / Advisor', translit: 'Ğylymi jetekshi', guide: 'ghy-ly-MI je-tek-SHI', syllables: 'Ғы-лы-ми же-тек-ші', exampleKz: 'Ғылыми жетекшім мақаламды қарап шықты.', exampleEn: 'My research supervisor reviewed my article.' },
+  { id: 'wk-7', category: 'Work and Professions', kz: 'Жауапкершілік', en: 'Responsibility / Accountability', translit: 'Jauapkershilik', guide: 'jah-wahp-ker-shi-LIK', syllables: 'Жау-ап-кер-ші-лік', exampleKz: 'Дәрігер мамандығы үлкен жауапкершілікті талап етеді.', exampleEn: 'The medical profession demands great responsibility.' },
+  { id: 'wk-8', category: 'Work and Professions', kz: 'Басымдық', en: 'Priority', translit: 'Basymdyq', guide: 'bah-sym-DYQ', syllables: 'Ба-сым-дық', exampleKz: 'Науқастың қауіпсіздігі — біздің басты басымдығымыз.', exampleEn: 'Patient safety is our top priority.' },
+  { id: 'wk-9', category: 'Work and Professions', kz: 'Ұсыныс', en: 'Proposal / Recommendation', translit: 'Ūsynys', guide: 'oo-sy-NYS', syllables: 'Ұ-сы-ныс', exampleKz: 'Бұл ұсынысты талқылауға әбден болады.', exampleEn: 'This proposal is definitely worth discussing.' },
+  { id: 'wk-10', category: 'Work and Professions', kz: 'Кесте / Мерзім', en: 'Schedule / Deadline', translit: 'Keste / Merzim', guide: 'kes-TE / mer-ZIM', syllables: 'Кес-те / Мер-зім', exampleKz: 'Есепті тапсыру мерзімі жұма күні аяқталады.', exampleEn: 'The deadline for submitting the report ends on Friday.' },
+  { id: 'tech-7', category: 'Technology and Digital Life', kz: 'Офлайн режим', en: 'Offline mode', translit: 'Oflayn rejim', guide: 'of-LAYN re-JIM', syllables: 'Оф-лайн ре-жим', exampleKz: 'Интернетсіз офлайн режимде де сөздерді қайталауға болады.', exampleEn: 'You can also review words in offline mode without internet.' },
+  { id: 'tech-8', category: 'Technology and Digital Life', kz: 'Ақпараттық жүйе', en: 'Information system', translit: 'Aqparattyq jüye', guide: 'ahq-pah-raht-TYQ jü-YE', syllables: 'Ақ-па-рат-тық жү-йе', exampleKz: 'Ауруханада жаңа ақпараттық жүйе іске қосылды.', exampleEn: 'A new information system was launched at the hospital.' },
+  { id: 'tech-9', category: 'Technology and Digital Life', kz: 'Құпиялылық', en: 'Privacy / Confidentiality', translit: 'Qūpiyalylyq', guide: 'qoo-pi-yah-ly-LYQ', syllables: 'Құ-пи-я-лы-лық', exampleKz: 'Науқастардың деректерінің құпиялылығы қатаң сақталады.', exampleEn: 'Confidentiality of patient data is strictly protected.' },
+  { id: 'tech-10', category: 'Technology and Digital Life', kz: 'Кері байланыс', en: 'Feedback', translit: 'Keri baylanys', guide: 'ke-RI bay-lah-NYS', syllables: 'Ке-рі бай-ла-ныс', exampleKz: 'Оқытушыдан нақты кері байланыс алдым.', exampleEn: 'I received clear feedback from the instructor.' },
+  { id: 'soc-7', category: 'Society and Debate', kz: 'Сайып келгенде', en: 'Ultimately / In the end', translit: 'Sayyp kelgende', guide: 'sah-YYP kel-gen-DE', syllables: 'Са-йып кел-ген-де', exampleKz: 'Сайып келгенде, жүйелі дайындық нәтиже береді.', exampleEn: 'Ultimately, consistent preparation yields results.' },
+  { id: 'soc-8', category: 'Society and Debate', kz: 'Осыған байланысты', en: 'In connection with this / Therefore', translit: 'Osyğan baylanysty', guide: 'o-sy-GHAN bay-lah-nys-TY', syllables: 'О-сы-ған бай-ла-ныс-ты', exampleKz: 'Осыған байланысты жаңа оқу құралы әзірленді.', exampleEn: 'In connection with this, a new study guide was developed.' },
+  { id: 'soc-9', category: 'Society and Debate', kz: 'Тиімділік', en: 'Effectiveness / Efficiency', translit: 'Tiimdilik', guide: 'ti-yim-di-LIK', syllables: 'Ти-ім-ді-лік', exampleKz: 'Бұл әдістің тиімділігі тәжірибеде дәлелденді.', exampleEn: 'The effectiveness of this method was proven in practice.' },
+  { id: 'soc-10', category: 'Society and Debate', kz: 'Айырмашылық', en: 'Difference / Distinction', translit: 'Ayyrmashylyq', guide: 'ah-yyr-mah-shy-LYQ', syllables: 'А-йыр-ма-шы-лық', exampleKz: 'Екі тәсілдің арасында маңызды айырмашылық бар.', exampleEn: 'There is an important difference between the two approaches.' },
+  { id: 'ex-8', category: 'Everyday Expressions', kz: 'Қайталап айта аласыз ба?', en: 'Could you repeat that? (polite)', translit: 'Qaytalap ayta alasyz ba?', guide: 'qay-tah-LAHP ay-TA ah-lah-SYZ ba', syllables: 'Қай-та-лап ай-та а-ла-сыз ба', exampleKz: 'Кешіріңіз, сұрағыңызды қайталап айта аласыз ба?', exampleEn: 'Excuse me, could you repeat your question?' },
+  { id: 'ex-9', category: 'Everyday Expressions', kz: 'Баяуырақ сөйлеңізші', en: 'Please speak more slowly', translit: 'Bayauyraq söyleñizshi', guide: 'bah-yow-y-RAHQ söy-le-NGIZ-shi', syllables: 'Ба-яу-ы-рақ сөй-ле-ңіз-ші', exampleKz: 'Мен жаңадан үйреніп жүрмін, баяуырақ сөйлеңізші.', exampleEn: 'I am just learning, please speak more slowly.' },
+  { id: 'ex-10', category: 'Everyday Expressions', kz: 'Сауығып кетіңіз!', en: 'Get well soon! (polite)', translit: 'Sauyğyp ketiñiz!', guide: 'sow-y-GHYP ke-ti-NGIZ', syllables: 'Сау-ы-ғып ке-ті-ңіз', exampleKz: 'Өзіңізді күтіңіз, тезірек сауығып кетіңіз!', exampleEn: 'Take care of yourself, get well soon!' },
+  { id: 'ex-11', category: 'Everyday Expressions', kz: 'Менің ойымша', en: 'In my opinion', translit: 'Meniñ oyymsha', guide: 'me-NING o-yym-SHA', syllables: 'Ме-нің о-йым-ша', exampleKz: 'Менің ойымша, бұл мәселені бірге шешкен дұрыс.', exampleEn: 'In my opinion, it is better to solve this issue together.' },
 ];
 
 export const VOCABULARY: VocabWord[] = [
   ...BASE_VOCABULARY,
   ...A1_EXPANSION_VOCABULARY,
+  ...A2_VOCABULARY,
+  ...B1_VOCABULARY,
+  ...B2_VOCABULARY,
+  ...C1_VOCABULARY,
+  ...THEMATIC_VOCABULARY,
 ];
 

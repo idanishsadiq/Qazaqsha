@@ -53,7 +53,7 @@ export function TutorPage({
 }: {
   userState: UserState;
   userEmail?: string;
-  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode) => void;
+  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode, referralCode?: string) => void;
 }) {
   const hasPaidAccess = hasPaidMembershipAccess(userState, userEmail);
   const [previewSample, setPreviewSample] = useState<'roleplay' | 'correction'>('roleplay');

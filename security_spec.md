@@ -11,6 +11,8 @@
 8. Every subcollection write (`quizHistory`, `questionFeedback`, `srs`) enforces a parent `/users/{userId}` `get()` check confirming the user exists and is not blocked, plus `uid == request.auth.uid`.
 9. Support & Admin Message Box threads in `/supportThreads/{userId}` can ONLY be listed by `isAdmin()`. Learners can only `get` their own `/supportThreads/{userId}` document and `list` messages inside their own `/supportThreads/{userId}/messages/{messageId}` subcollection (`uid == request.auth.uid`). Unverified new signups may create only their initial `msg_signup` system notice once; all subsequent inquiries require `isOwner(userId) && userExistsAndNotBlocked(userId)` (`senderRole == 'learner'`), while only `isAdmin()` may send `'admin'` or `'system'` updates. Message documents are strictly immutable (`update, delete: if false`).
 10. All string, number, enum, map, and list fields are strictly bounded; `uid`, `email`, and `createdAt` are immutable; `createdAt`/`updatedAt` must equal `request.time`.
+11. Qazaqsha Social Media Studio collections (`/socialStudioItems/{itemId}`, `/socialStudioItems/{itemId}/versions/{versionId}`, `/socialStudioAssets/{assetId}`, and `/socialStudioAnalytics/{metricId}`) are strictly readable and writable ONLY by `isAdmin()` (`idanishsadiq@gmail.com`), with strict field allowlists, bounded payload sizes, enum checks, and immutable `createdAt` server timestamps.
+12. Qazaqsha Cultural Calendar & Celebration Studio collections (`/culturalEvents/{eventId}`, `/culturalCarousels/{carouselId}`, `/culturalCarousels/{carouselId}/slideArt/{slideId}`, and `/settings/culturalStudio`) are strictly readable and writable ONLY by `isAdmin()` (`idanishsadiq@gmail.com`), with strict enum validation, bounded field lengths, subcollection artwork size caps (`<= 550000`), and server-time immutability checks.
 
 ## Dirty Dozen Adversarial Payloads (Must Return PERMISSION_DENIED)
 1. Unauthenticated read or write to `/users/u1`, `/paymentRequests/pr1`, `/settings/payment`, or `/supportThreads/u1`, or unauthenticated `list` on `/certificates`.
@@ -25,3 +27,6 @@
 10. Unqualified certificate minting: `u1` creating `/certificates/c1` with `examScore: 65` (<= 70) or without `plus`/`pro`/`unlockedCertificates`.
 11. Timestamp spoofing: creating `/users/u1`, `/paymentRequests/pr1`, `/certificates/c1`, or `/supportThreads/u1` with a past client timestamp instead of `request.time`.
 12. Shadow field injection: creating or updating `/users/u1`, `/paymentRequests/pr1`, `/certificates/c1`, or `/supportThreads/u1` with an extra key `"isAdmin": true`.
+13. Non-admin learner or unauthenticated visitor reading or writing `/socialStudioItems/{itemId}`, `/socialStudioAssets/{assetId}`, or `/socialStudioAnalytics/{metricId}`.
+14. Non-admin learner or unauthenticated visitor reading or writing `/culturalEvents/{eventId}`, `/culturalCarousels/{carouselId}`, `/culturalCarousels/{carouselId}/slideArt/{slideId}`, or `/settings/culturalStudio`.
+

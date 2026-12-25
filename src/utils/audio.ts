@@ -1,3 +1,8 @@
+import {
+  readOfflineCachedAudioBytes,
+  writeOfflineCachedAudioBytes,
+} from './sm2';
+
 export type KazakhVoiceName = 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
 
 export interface SpeechResult {
@@ -69,6 +74,78 @@ function base64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
     bytes[i] = binary.charCodeAt(i);
   }
   return bytes;
+}
+
+function uint8ArrayToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Fetches raw native Kazakh audio bytes from memory cache, offline Cache API,
+ * or /api/tts (best-effort storing into Cache API for offline reuse).
+ */
+export async function fetchKazakhAudioBytes(
+  text: string,
+  options: { slow?: boolean; voice?: KazakhVoiceName } = {}
+): Promise<{ bytes?: ArrayBuffer; mimeType?: string; fromOfflineCache?: boolean; reason?: string }> {
+  const cleanText = text.trim().slice(0, 400);
+  if (!cleanText) return { reason: 'No text provided.' };
+
+  const voice = options.voice || 'Kore';
+  const slow = Boolean(options.slow);
+  const cacheKey = `${voice}:${slow ? 'slow' : 'normal'}:${cleanText}`;
+
+  const mem = ttsAudioCache.get(cacheKey);
+  if (mem) {
+    const bytes = base64ToUint8Array(mem.base64);
+    return { bytes: bytes.buffer, mimeType: mem.mimeType, fromOfflineCache: false };
+  }
+
+  const offlineHit = await readOfflineCachedAudioBytes(cleanText, voice, slow);
+  if (offlineHit) {
+    return {
+      bytes: offlineHit.bytes.buffer.slice(0),
+      mimeType: offlineHit.mimeType,
+      fromOfflineCache: true,
+    };
+  }
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { reason: 'Offline — audio for this word has not been cached yet.' };
+  }
+
+  try {
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: cleanText, slow, voice }),
+    });
+    const data = (await res.json()) as {
+      audioBase64?: string;
+      mimeType?: string;
+      message?: string;
+    };
+    if (!res.ok || !data.audioBase64) {
+      return { reason: data.message || 'Could not load native Kazakh audio.' };
+    }
+    const mimeType = data.mimeType || 'audio/wav';
+    const payload: CachedAudioPayload = { base64: data.audioBase64, mimeType };
+    if (ttsAudioCache.size >= MAX_CLIENT_CACHE) {
+      const oldest = ttsAudioCache.keys().next().value;
+      if (oldest) ttsAudioCache.delete(oldest);
+    }
+    ttsAudioCache.set(cacheKey, payload);
+    const bytes = base64ToUint8Array(data.audioBase64);
+    void writeOfflineCachedAudioBytes(cleanText, bytes, mimeType, voice, slow);
+    return { bytes: bytes.buffer, mimeType, fromOfflineCache: false };
+  } catch {
+    return { reason: 'Voice service is unreachable right now.' };
+  }
 }
 
 function releaseActiveMedia(): void {
@@ -287,6 +364,37 @@ export async function playKazakhVoice(
     return playPayload(cached);
   }
 
+  // Check persistent offline Cache API before making a network call
+  const offlineCached = await readOfflineCachedAudioBytes(cleanText, voice, slow);
+  if (currentSeq !== playbackSeq) {
+    return { supported: true, voiceName: 'Qazaqsha Kazakh Voice' };
+  }
+  if (offlineCached) {
+    const payload: CachedAudioPayload = {
+      base64: uint8ArrayToBase64(offlineCached.bytes),
+      mimeType: offlineCached.mimeType,
+    };
+    ttsAudioCache.set(cacheKey, payload);
+    return playPayload(payload);
+  }
+
+  // If offline and not cached, go straight to local browser kk-KZ speech if available
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (isKazakhSpeechSupported()) {
+      options.onStart?.();
+      const fallback = speakKazakh(cleanText, {
+        slow,
+        onEnd: options.onEnd,
+        onError: () => options.onError?.('Offline voice playback unavailable.'),
+      });
+      if (fallback.supported) return fallback;
+    }
+    options.onEnd?.();
+    const reason = 'Offline — cache deck audio while online for native playback.';
+    options.onError?.(reason);
+    return { supported: false, reason };
+  }
+
   const fetchAudioFromServer = async (): Promise<{
     payload?: CachedAudioPayload;
     reason?: string;
@@ -322,6 +430,13 @@ export async function playKazakhVoice(
             if (oldest) ttsAudioCache.delete(oldest);
           }
           ttsAudioCache.set(cacheKey, payload);
+          // Best-effort persist into offline Cache API for future offline review
+          try {
+            const rawBytes = base64ToUint8Array(payload.base64);
+            void writeOfflineCachedAudioBytes(cleanText, rawBytes, payload.mimeType, voice, slow);
+          } catch {
+            // Ignore cache persistence errors
+          }
           return { payload, status: res.status };
         }
 

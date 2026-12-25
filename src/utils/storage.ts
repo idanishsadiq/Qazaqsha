@@ -56,6 +56,16 @@ export function hasPaidMembershipAccess(
   );
 }
 
+export const ACTIVE_REFERRAL_CODE = 'KazMSA67';
+
+export function normalizeReferralCode(raw: string): string {
+  return raw.trim().replace(/\s+/g, '');
+}
+
+export function isValidReferralCode(raw: string): boolean {
+  return normalizeReferralCode(raw).toUpperCase() === ACTIVE_REFERRAL_CODE.toUpperCase();
+}
+
 export interface MembershipPlanDef {
   id: 'free' | 'go' | 'plus' | 'pro';
   name: string;
@@ -142,9 +152,18 @@ export const QAZAQSHA_CONTACT = {
   email: 'hello.qazaqsha@gmail.com',
   instagram: '@kz.qazaqsha',
   instagramUrl: 'https://instagram.com/kz.qazaqsha',
+  twitter: '@kzqazaqsha',
+  twitterUrl: 'https://x.com/kzqazaqsha',
   kaspiNumber: '+77071318456',
   kaspiDisplay: '+7 707 131 84 56',
-  recipientName: 'Danish Sadiq',
+  recipientName: 'Dar Danish Sadiq',
+} as const;
+
+export const QAZAQSHA_BRAND = {
+  name: 'Qazaqsha',
+  slogan: 'Say It the Kazakh Way.',
+  motto: 'A Living Language. A Clear Path.',
+  combinedSlogan: 'Say It the Kazakh Way. A Living Language. A Clear Path.',
 } as const;
 
 export const DEFAULT_USER_STATE: UserState = {

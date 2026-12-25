@@ -17,7 +17,7 @@ export function GrammarPage({
   userState: UserState;
   updateUserState: (updater: (prev: UserState) => UserState) => void;
   userEmail?: string;
-  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode) => void;
+  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode, referralCode?: string) => void;
   onTryFreeAlphabet?: () => void;
   onTryFreeModule?: () => void;
 }) {
@@ -81,7 +81,36 @@ export function GrammarPage({
       </div>
 
       <div className="grid lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-4 space-y-2">
+        {/* Compact horizontal switcher on mobile */}
+        <div className="lg:hidden flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+          {GRAMMAR_TOPICS.map((t) => {
+            const done = userState.completedGrammarTopics.includes(t.id);
+            const active = t.id === topic.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setSelectedId(t.id)}
+                className={`shrink-0 rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer min-w-[180px] ${
+                  active
+                    ? 'bg-[#0F2447] text-white border-[#0F2447]'
+                    : 'bg-white text-slate-800 border-slate-200'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className={active ? 'text-teal-300 font-semibold' : 'text-teal-700 font-semibold'}>
+                    Level {t.level}
+                  </span>
+                  {done && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                </div>
+                <div className="font-bold text-xs mt-0.5 truncate">{t.title}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Desktop vertical topic sidebar */}
+        <div className="hidden lg:block lg:col-span-4 space-y-2 max-h-[72vh] overflow-y-auto pr-1">
           {GRAMMAR_TOPICS.map((t) => {
             const done = userState.completedGrammarTopics.includes(t.id);
             const active = t.id === topic.id;

@@ -1,16 +1,14 @@
 import { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { RefreshCw, Star, AlertCircle, CheckCircle2, RotateCcw } from 'lucide-react';
+import { RefreshCw, CheckCircle2, Stethoscope } from 'lucide-react';
 import type { LevelCode, PaymentItemType, QuizQuestion, UserState } from '../types';
 import { VOCABULARY } from '../data/vocabulary';
 import { AudioControls } from '../components/KazakhUI';
 import { QuizEngine } from '../components/QuizEngine';
+import { OfflineSm2Review } from '../components/OfflineSm2Review';
 import { PracticeAccessGate } from '../components/PracticeAccessGate';
 import {
   hasPaidMembershipAccess,
   recordQuestionFeedback,
-  recordStudyMinutes,
-  scheduleSrsWord,
 } from '../utils/storage';
 
 export function RevisionPage({
@@ -24,71 +22,12 @@ export function RevisionPage({
   userState: UserState;
   updateUserState: (updater: (prev: UserState) => UserState) => void;
   userEmail?: string;
-  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode) => void;
+  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode, referralCode?: string) => void;
   onTryFreeAlphabet?: () => void;
   onTryFreeModule?: () => void;
 }) {
-  const [tab, setTab] = useState<'daily' | 'difficult' | 'forgotten' | 'favorites' | 'weekly'>('daily');
-  const [idx, setIdx] = useState(0);
-  const [revealed, setRevealed] = useState(false);
+  const [mode, setMode] = useState<'sm2' | 'medical' | 'weekly'>('sm2');
   const hasPaidAccess = hasPaidMembershipAccess(userState, userEmail);
-
-  const now = Date.now();
-  const srs = userState.srs || {};
-
-  const dailyList = useMemo(() => {
-    const due = VOCABULARY.filter((w) => {
-      const entry = srs[w.id];
-      if (!entry) return userState.learnedWordIds.includes(w.id);
-      return entry.nextReviewAt <= now;
-    });
-    return due.length > 0 ? due : VOCABULARY.slice(0, 6);
-  }, [srs, userState.learnedWordIds, now]);
-
-  const difficultList = useMemo(
-    () =>
-      VOCABULARY.filter((w) => {
-        const rating = srs[w.id]?.lastRating;
-        return rating === 'difficult';
-      }),
-    [srs]
-  );
-
-  const forgottenList = useMemo(
-    () => VOCABULARY.filter((w) => srs[w.id]?.lastRating === 'again'),
-    [srs]
-  );
-
-  const favoritesList = useMemo(
-    () => VOCABULARY.filter((w) => userState.favoriteWordIds.includes(w.id)),
-    [userState.favoriteWordIds]
-  );
-
-  const activeDeck =
-    tab === 'difficult'
-      ? difficultList
-      : tab === 'forgotten'
-      ? forgottenList
-      : tab === 'favorites'
-      ? favoritesList
-      : dailyList;
-
-  const currentCard = activeDeck[idx % Math.max(1, activeDeck.length)];
-
-  const rateCard = (rating: 'again' | 'difficult' | 'good' | 'easy') => {
-    if (!currentCard) return;
-    updateUserState((prev) =>
-      recordStudyMinutes(
-        {
-          ...prev,
-          srs: scheduleSrsWord(prev.srs || {}, currentCard.id, rating),
-        },
-        1
-      )
-    );
-    setRevealed(false);
-    setIdx((i) => i + 1);
-  };
 
   const weeklyQuestions = useMemo<QuizQuestion[]>(
     () => [
@@ -107,15 +46,22 @@ export function RevisionPage({
         explanation: 'Сәлеметсіз бе! is the polite greeting.',
       },
       {
+        type: 'kz2en',
+        prompt: 'What does the clinical phrase "Қан қысымы" mean?',
+        options: ['Blood pressure', 'Body temperature', 'Pharmacy', 'Pain scale'],
+        correct: 'Blood pressure',
+        explanation: 'Қан қысымы (qahn qy-sy-MY) means blood pressure.',
+      },
+      {
         type: 'match',
         prompt: 'Match each Kazakh word with its English meaning:',
         pairs: [
           { kz: 'Су', en: 'Water' },
-          { kz: 'Нан', en: 'Bread' },
+          { kz: 'Науқас', en: 'Patient' },
           { kz: 'Кітап', en: 'Book' },
-          { kz: 'Үй', en: 'House / Home' },
+          { kz: 'Дәрігер', en: 'Doctor' },
         ],
-        explanation: 'Су = Water, Нан = Bread, Кітап = Book, Үй = House / Home.',
+        explanation: 'Су = Water, Науқас = Patient, Кітап = Book, Дәрігер = Doctor.',
       },
       {
         type: 'type',
@@ -138,13 +84,13 @@ export function RevisionPage({
     const sampleWord = VOCABULARY[0];
     return (
       <PracticeAccessGate
-        title="Smart Revision & Spaced Repetition Centre"
-        subtitle="Strengthen long-term Kazakh retention with adaptive SRS review queues (Daily, Difficult, Forgotten, Favourites) and Weekly Revision Tests."
+        title="Smart Revision & Offline SM-2 Centre"
+        subtitle="Strengthen long-term Kazakh retention with offline-capable SuperMemo-2 review queues, cached audio playback, Medical Essentials decks, and Weekly Revision Tests."
         highlights={[
-          'Adaptive Spaced Repetition scheduling (Again / Good / Easy)',
-          'Dedicated Difficult, Forgotten & Favourites review decks',
-          'Weekly comprehensive recall test with explanations',
-          'Synced across devices with GO, PLUS & PRO plans',
+          'Offline-ready SuperMemo-2 scheduling with auto-sync',
+          'Save Kazakh audio packs offline for low-signal study',
+          'Dedicated Medical & Clinical Essentials quick deck',
+          'JSON progress backup and weekly comprehensive recall test',
         ]}
         userState={userState}
         onOpenPayment={onOpenPayment}
@@ -161,10 +107,10 @@ export function RevisionPage({
               </div>
             </div>
             <div className="space-y-2 text-xs text-slate-600">
-              <div className="font-bold text-[#0F2447] text-sm">How SRS Scheduling Works</div>
+              <div className="font-bold text-[#0F2447] text-sm">How Offline SM-2 Works</div>
               <p>
-                Rate each recalled word as <strong>Again (10m)</strong>, <strong>Difficult (1d)</strong>,{' '}
-                <strong>Good (1–4d)</strong>, or <strong>Easy (3d+)</strong> and Qazaqsha automatically schedules your next review right before you forget it.
+                Rate each recalled word as <strong>Again</strong>, <strong>Hard</strong>,{' '}
+                <strong>Good</strong>, or <strong>Easy</strong>. Reviews are stored locally first so you can study anywhere—even without internet—and sync automatically when back online.
               </p>
             </div>
           </div>
@@ -174,35 +120,29 @@ export function RevisionPage({
   }
 
   return (
-    <div className="space-y-8 pb-14">
+    <div className="space-y-6 pb-14">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-bold text-[#0F2447]">
-            Smart Revision & Spaced Repetition
+            Smart Revision &amp; Offline SM-2
           </h1>
           <p className="text-sm text-slate-600">
-            Rate recall after each card to schedule your next review automatically.
+            Review offline with SuperMemo-2 scheduling, cache audio for travel or hospital wards, and export progress anytime.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1 bg-white border border-slate-200 rounded-lg p-1">
+        <div className="flex gap-1 bg-white border border-slate-200 rounded-lg p-1 overflow-x-auto max-w-full">
           {[
-            { id: 'daily', label: `Daily (${dailyList.length})`, icon: RefreshCw },
-            { id: 'difficult', label: `Difficult (${difficultList.length})`, icon: AlertCircle },
-            { id: 'forgotten', label: `Forgotten (${forgottenList.length})`, icon: RotateCcw },
-            { id: 'favorites', label: `Favourites (${favoritesList.length})`, icon: Star },
+            { id: 'sm2', label: 'Offline SM-2 Deck', icon: RefreshCw },
+            { id: 'medical', label: 'Medical Essentials', icon: Stethoscope },
             { id: 'weekly', label: 'Weekly Test', icon: CheckCircle2 },
           ].map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => {
-                setTab(t.id as 'daily' | 'difficult' | 'forgotten' | 'favorites' | 'weekly');
-                setIdx(0);
-                setRevealed(false);
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
-                tab === t.id ? 'bg-[#0F2447] text-white' : 'text-slate-600 hover:bg-slate-100'
+              onClick={() => setMode(t.id as 'sm2' | 'medical' | 'weekly')}
+              className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                mode === t.id ? 'bg-[#0F2447] text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               <t.icon className="w-3.5 h-3.5" />
@@ -212,7 +152,7 @@ export function RevisionPage({
         </div>
       </div>
 
-      {tab === 'weekly' ? (
+      {mode === 'weekly' ? (
         <QuizEngine
           title="Weekly Revision Test"
           questions={weeklyQuestions}
@@ -229,86 +169,15 @@ export function RevisionPage({
             }))
           }
         />
-      ) : activeDeck.length === 0 ? (
-        <div className="rounded-xl bg-white border border-slate-200 p-8 text-center text-sm text-slate-600">
-          No words in this list yet. Rate words during daily review or star favourites in Vocabulary.
-        </div>
       ) : (
-        <AnimatePresence mode="wait">
-        <motion.div
-          key={`${tab}-${currentCard.id}-${idx}`}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.18, ease: 'easeOut' }}
-          className="max-w-xl mx-auto rounded-xl bg-white border border-slate-200 p-6 sm:p-8 space-y-6"
-        >
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span className="font-semibold text-teal-700">{currentCard.category}</span>
-            <span className="tabular-nums">
-              Card {(idx % activeDeck.length) + 1} / {activeDeck.length}
-            </span>
-          </div>
-
-          <div className="text-center space-y-2 py-4">
-            <div className="text-4xl font-bold text-[#0F2447] font-display">{currentCard.kz}</div>
-            {userState.showTransliteration && (
-              <div className="text-xs text-slate-500 italic">{currentCard.translit}</div>
-            )}
-            <div className="pt-2 flex justify-center">
-              <AudioControls text={currentCard.kz} compact />
-            </div>
-          </div>
-
-          {!revealed ? (
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setRevealed(true)}
-              className="w-full py-3 rounded-lg bg-[#0F2447] text-white text-sm font-semibold hover:bg-[#1E4D8C] cursor-pointer"
-            >
-              Show Meaning & Example
-            </motion.button>
-          ) : (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18 }}
-              className="space-y-5"
-            >
-              <div className="rounded-lg bg-slate-50 border border-slate-200 p-4 text-center space-y-1">
-                <div className="text-xl font-bold text-[#0F2447]">{currentCard.en}</div>
-                <div className="text-xs text-slate-600">
-                  Syllables: {currentCard.syllables} · {currentCard.guide}
-                </div>
-                <div className="text-xs text-slate-700 pt-2">
-                  <strong>{currentCard.exampleKz}</strong> — {currentCard.exampleEn}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-4 gap-2">
-                {[
-                  { id: 'again', label: 'Again', sub: '10m', cls: 'bg-rose-50 border-rose-200 text-rose-900' },
-                  { id: 'difficult', label: 'Difficult', sub: '1d', cls: 'bg-amber-50 border-amber-200 text-amber-900' },
-                  { id: 'good', label: 'Good', sub: '1–4d', cls: 'bg-blue-50 border-blue-200 text-[#0F2447]' },
-                  { id: 'easy', label: 'Easy', sub: '3d+', cls: 'bg-emerald-50 border-emerald-200 text-emerald-900' },
-                ].map((btn) => (
-                  <motion.button
-                    key={btn.id}
-                    type="button"
-                    whileTap={{ scale: 0.96 }}
-                    onClick={() => rateCard(btn.id as 'again' | 'difficult' | 'good' | 'easy')}
-                    className={`rounded-lg border py-2.5 px-2 text-center hover:opacity-90 cursor-pointer ${btn.cls}`}
-                  >
-                    <div className="text-xs font-bold">{btn.label}</div>
-                    <div className="text-[11px] opacity-75 tabular-nums">{btn.sub}</div>
-                  </motion.button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </motion.div>
-        </AnimatePresence>
+        <OfflineSm2Review
+          words={VOCABULARY}
+          userState={userState}
+          updateUserState={updateUserState}
+          initialCategory={
+            mode === 'medical' ? 'Medical and Hospital Vocabulary' : 'All'
+          }
+        />
       )}
     </div>
   );

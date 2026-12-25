@@ -113,7 +113,7 @@ export function QuizzesPage({
   userState: UserState;
   updateUserState: (updater: (prev: UserState) => UserState) => void;
   userEmail?: string;
-  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode) => void;
+  onOpenPayment?: (itemType: PaymentItemType, level: LevelCode, referralCode?: string) => void;
   onTryFreeAlphabet?: () => void;
   onTryFreeModule?: () => void;
 }) {
